@@ -1,6 +1,6 @@
 {
   "name": "index-island",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "description": "A compact Windows control island for media, weather and everyday system controls.",
   "scripts": {
     "test": "node test-data.mjs && node test-hover.mjs && node test-parity.mjs",

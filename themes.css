@@ -2,7 +2,7 @@
 @import '@fontsource/manrope/cyrillic-400.css';
 .island{font-family:var(--font), 'Inter Variable',sans-serif}
 .mini{gap:9px}
-.caption,.media,.media div,.verse span,.detail h2,.detail small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caption,.media,.media div,.verse span:not(.verse-line,.karaoke,.syllable),.detail h2,.detail small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .media div>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .persistent{gap:6px;border-left:1px solid #fff3;padding:3px 6px 3px 12px;font-size:12px;flex:none}
 .persistent b{font-variant-numeric:tabular-nums;margin-left:4px}
@@ -32,8 +32,8 @@
 .skins button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--tone)}
 .skins button span{font:26px 'Segoe UI Symbol',sans-serif;color:var(--tone)}
 
-.words div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.words div.current{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-height:52px}
+
+
 .ornament{position:absolute;top:-46px;right:-20px;opacity:calc(var(--p)*.055);pointer-events:none;color:var(--accent);font:220px Georgia;transform:rotate(15deg)}
 [data-theme="0"] .ornament{display:none}
 .island:not([data-theme="0"]) .weather{background:linear-gradient(130deg,color-mix(in srgb,var(--accent) 21%,#171c27),#171922)}
@@ -70,8 +70,8 @@
 .ornament{right:0;top:-28px;font-size:168px}
 .verse .live{flex:none}
 .equalizer{height:20px;display:grid;place-items:center}
-.detail:has(.equalizer) .large{width:187px}
-.detail:has(.equalizer) .words{height:113px}
+
+
 .detail h2{line-height:1.25}
 .rain i{height:11px;width:1px;animation-duration:1s!important}
 .widgets small{white-space:nowrap}

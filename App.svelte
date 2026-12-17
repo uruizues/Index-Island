@@ -7,6 +7,7 @@
  import {themes,weatherTheme,getLyrics,compact,number,accent} from './live.js'
  import {karaokeParts,syllableFill} from './karaoke.js'
  import {mediaActivity,advanceMediaIdle} from './media-idle.js'
+ import {fitIslandWidths} from './island-layout.js'
  import {RefreshCw,LockKeyhole,ArrowUpRight,MapPin,Search,Speaker,Cpu,Terminal,CloudRain,CloudFog,CloudLightning,CloudSun,Palette} from '@lucide/svelte'
  import {onMount} from 'svelte'
  import {spring} from 'svelte/motion'
@@ -30,7 +31,9 @@
  const eligible=()=>hover&&!open&&!idle&&!drag
  const amount=spring(0,{stiffness:.115,damping:.59,precision:.0005})
  const peek=spring(0,{stiffness:.14,damping:.63,precision:.001})
- const size=spring(265,{stiffness:.105,damping:.65})
+ const size=spring(160,{stiffness:.2,damping:.72})
+ const previewSize=spring(256,{stiffness:.2,damping:.72})
+ let previewWordsHeight=0, panelHeight=0
  const pad=n=>String(n).padStart(2,'0'), fmt=t=>Math.floor(t/60)+':'+pad(Math.floor(t%60))
  $: clock=pad(now.getHours())+':'+pad(now.getMinutes())
  let current=null, stamps=[], duration=native?0:196, spectrum=Array(7).fill(0), info={}, meteo=null, tint='#ffb18d'
@@ -74,13 +77,18 @@
  $: nextLyric=lyrics?(lines[index+1]||(!native&&lines[0])||''):''
  $: line=activeLyric||song[1]
  $: sung=activeLyric?karaokeParts(native?stamps[index]:{at:index*4,text:activeLyric},native?stamps[index+1]?.at:(index+1)*4,duration):[]
- $: lyricWidth=measureLyrics(lyrics?lines:[],song[1],lyricFonts)
- $: size.set(idle?160:Math.min(availableWidth,Math.max(265,lyricWidth+210)))
+ $: lyricNote=lyrics&&!lines.length&&(!native||current?.spotify)?status:''
+ $: measured=fitIslandWidths({availableWidth,idle,title:song[1],artist:song[2],current:activeLyric,next:nextLyric,note:lyricNote,temp,clock,native},measureWidths(skin[1],themedIsland,lyricFonts))
+ $: size.set(measured.compact,{hard:followsReducedMotion})
+ $: previewSize.set(measured.preview,{hard:followsReducedMotion})
  const measureCanvas=document.createElement('canvas').getContext('2d')
- function measureLyrics(all,title,_fonts){
-  if(!measureCanvas)return 265
-  measureCanvas.font='600 13px "Inter Variable", sans-serif'
-  return Math.ceil(all.reduce((longest,text)=>Math.max(longest,measureCanvas.measureText(text).width),measureCanvas.measureText(title).width))
+ function measureWidths(themeFont,themed,_fonts){
+  return (value,size=13,weight=600,font='island')=>{
+   const fontName=font==='heading'||(font==='mini'&&themed)?themeFont:'Inter Variable'
+   if(!measureCanvas)return Array.from(value||'').reduce((n,c)=>n+(c.codePointAt(0)>0x2e80?size:size*.58),0)
+   measureCanvas.font=weight+' '+size+'px "'+fontName+'", "Inter Variable", "Segoe UI", sans-serif'
+   return Math.ceil(measureCanvas.measureText(value||'').width)
+  }
  }
  function toggleWeatherOnly(){weatherOnly=!weatherOnly}
  $: temp=meteo?Math.round(meteo.current.temperature_2m)+'°':native?'—°':'−4°'
@@ -274,18 +282,21 @@
   vol=Math.min(100,Math.max(0,Number(v)));if(vol)muted=false;change('volume',vol)
  }
  function wheel(e){
-  if(e.target.closest('.scroll,.lyric-scroll,input[type=text]')||page==='cities'||radioIndex>=0)return
+  if(e.target.closest('.scroll,.lyric-scroll,.verse-line,input[type=text]')||page==='cities'||radioIndex>=0)return
   e.preventDefault();adjust(vol-Math.sign(e.deltaY)*3)
  }
   $: p=Math.max(0,$amount)
  $: availableWidth=Math.max(1,width-24)
- $: full=Math.min(availableWidth,page==='music'?Math.max(444,Math.ceil(lyricWidth*1.55)+90):444)
- $: panelWidth=page==='music'?Math.max(414,full-22):414
- $: peek.set(preview&&!idle?1:0)
- $: small=Math.min(availableWidth,$size+(Math.max(406,$size)-$size)*$peek)
- $: base=44+((activeLyric||nextLyric?182:118)-44)*$peek
- $: tall=Math.min(634,height-32)
- $: ratio=Math.min(1,(full-2)/panelWidth,(tall-2)/622)
+ $: musicPanel=page==='music'
+ $: full=musicPanel?measured.detail:Math.min(availableWidth,444)
+ $: panelWidth=musicPanel?full:414
+ $: peek.set(preview&&!idle?1:0,{hard:followsReducedMotion})
+ $: previewAmount=Math.min(1,Math.max(0,$peek))
+ $: small=Math.min(availableWidth,$size+($previewSize-$size)*previewAmount)
+ $: base=44+((activeLyric||nextLyric?121+previewWordsHeight:112)-44)*previewAmount
+ $: panelLimit=Math.max(100,Math.min(634,height-32))
+ $: tall=musicPanel?Math.min(panelLimit,Math.max(100,panelHeight+8)):panelLimit
+ $: ratio=musicPanel?1:Math.min(1,(full-2)/panelWidth,(tall-2)/622)
  function show(name='home',state=true){
   if(state&&native)readSystem();if(name==="settings"&&native)behavior();hoverState.reset(); open=state; page=name; preview=false; amount.set(state?1:0)
  }
@@ -393,13 +404,13 @@
  <div class="transport">{@render controls()}</div>
  {#if activeLyric||nextLyric}
  <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scroll) -->
- <div class="hover-words lyric-scroll" role="region" aria-label="Текст мини-плеера" tabindex="0">
+ <div class="hover-words lyric-scroll" bind:offsetHeight={previewWordsHeight} role="region" aria-label="Текст мини-плеера" tabindex="0">
  {#key track+':'+index}{#if activeLyric}{@render karaoke()}{/if}{#if nextLyric}<div class="next-lyric">{nextLyric}</div>{/if}{/key}
  </div>{/if}
  {/if}
  {/if}
  </div>
- <div class="panel" style:width={panelWidth+'px'} inert={!open||p<.65} style:transform={'translateX(-50%) scale('+ratio+')'} style:opacity={(p-.23)*1.45}>
+ <div class="panel" class:music-panel={musicPanel} bind:offsetHeight={panelHeight} style:--music-height={panelLimit+'px'} style:width={panelWidth+'px'} inert={!open||p<.65} style:transform={'translateX(-50%) scale('+ratio+')'} style:opacity={(p-.23)*1.45}>
  {#key page}
  {#if page==='home'}
  <header><div><strong>{clock}</strong><small>{now.toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})}</small></div>
@@ -428,20 +439,23 @@
  </section>
  {@render weather()}
  {:else}
- <header><button class="circle" aria-label="Назад" on:click={back}><ChevronLeft/></button><b>{page==='music'?'Сейчас играет':({wifi:'Wi-Fi',bluetooth:'Bluetooth',cities:'Выбор города',outputs:'Устройство вывода',weather:'Погода',themes:'Оформление',usage:'Токены Codex',resources:'Ресурсы компьютера',sources:'Источники медиа'})[page]||'Настройки'}</b>{#if page==='music'&&native}<button class="source-pill" title="Выбрать источник медиа" aria-label="Выбрать источник медиа" on:click={()=>show('sources')}><Music2 size={15}/><span>{current?.source?sourceLabel(current.source):preferredSource?sourceLabel(preferredSource):'Авто'}</span><ChevronRight size={13}/></button>{:else}<span class="spacer"></span>{/if}</header>
+ <header><button class="circle" aria-label="Назад" on:click={back}><ChevronLeft/></button><b>{page==='music'?'Плеер':({wifi:'Wi-Fi',bluetooth:'Bluetooth',cities:'Выбор города',outputs:'Устройство вывода',weather:'Погода',themes:'Оформление',usage:'Токены Codex',resources:'Ресурсы компьютера',sources:'Источники медиа'})[page]||'Настройки'}</b>{#if page==='music'&&native}<button class="source-pill" title="Выбрать источник медиа" aria-label="Выбрать источник медиа" on:click={()=>show('sources')}><Music2 size={15}/><span>{current?.source?sourceLabel(current.source):preferredSource?sourceLabel(preferredSource):'Авто'}</span><ChevronRight size={13}/></button>{:else}<span class="spacer"></span>{/if}</header>
  {#if page==='music'}
  <div class="detail">
- {#key track}<img class="large" src={song[0]} alt=""/><h2>{song[1]}</h2><small>{song[2]}</small>{/key}
+ <div class="detail-track">
+ {#key track}<img class="large" src={song[0]} alt=""/><div class="detail-meta"><h2 title={song[1]}>{song[1]}</h2><small title={song[2]}>{song[2]}</small></div>{/key}
  {#if native}<div class="equalizer">{@render meter()}</div>{/if}
+ </div>
+ {#if activeLyric||nextLyric||lyricNote}
  <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scroll) -->
  <div class="words lyric-scroll" role="region" aria-label="Текст песни" tabindex="0">
- {#if lyrics&&lines.length}
  {#key track+':'+index}
  {#if activeLyric}<div class="current">{@render karaoke()}</div>{/if}
  {#if nextLyric}<div class="next-lyric">{nextLyric}</div>{/if}
+ {#if lyricNote}<div>{lyricNote}</div>{/if}
  {/key}
- {:else}<span>{native&&current&&!current.spotify?"Синхронный текст доступен в Spotify":status||"Текст отключён"}</span>{/if}
  </div>
+ {/if}
  {@render seek()}<div class="transport">{@render controls()}</div>
  </div>
  {:else if page==='sources'}

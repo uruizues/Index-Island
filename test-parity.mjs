@@ -44,3 +44,20 @@ assert.equal(advanceMediaIdle(state,124_000).idle,true)
 assert.equal(mediaActivity(state,'playing',124_100).idle,false)
 
 console.log('Karaoke and media inactivity rules OK')
+
+import {fitIslandWidths} from './island-layout.js'
+
+const glyphWidth=(s,size)=>Array.from(s).reduce((n,c)=>n+(c.codePointAt(0)>0x2e80?size:size*.57),0)
+const backlight={availableWidth:1200,idle:false,title:'Backlight',artist:'Ado',current:'',next:'',note:'',temp:'-4°',clock:'20:45',native:true}
+const fit=data=>fitIslandWidths({...backlight,...data},glyphWidth)
+const baseline=fit({})
+assert(baseline.compact<260)
+assert(baseline.detail<=280)
+assert.deepEqual(fit({offscreenLyrics:['x'.repeat(1000)]}),baseline)
+assert.equal(fit({next:'今夜はとても長い歌詞が流れています'.repeat(4)}).compact,baseline.compact)
+assert(fit({next:'今夜はとても長い歌詞が流れています'.repeat(4)}).preview>baseline.preview)
+assert(fit({current:'夜のかけらを数えてる今も'}).compact>baseline.compact)
+const longest={current:'漢字'.repeat(500),title:'Play '.repeat(150),artist:'Artist '.repeat(150)}
+assert.deepEqual(fit({...longest,availableWidth:305}),{compact:305,preview:305,detail:305})
+assert(fit({idle:true,...longest}).compact<baseline.compact)
+console.log('Responsive media layout rules OK')

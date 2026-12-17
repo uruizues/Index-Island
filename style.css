@@ -142,3 +142,36 @@ h2{margin:18px 0 3px;letter-spacing:-.6px}
 .source-list button div{display:grid;flex:1;min-width:0}
 .source-list p{margin:8px 10px;color:#fffb;line-height:1.55}
 .transport button:disabled,.source-list button:disabled{opacity:.42;cursor:default;filter:none;scale:1}
+
+/* Media chrome wraps what is currently shown and never stretches the other panels. */
+.mini:not(.expanded){gap:7px}
+.mini:not(.expanded) .bars{width:24px;gap:1px;margin-right:1px}
+.mini:not(.expanded) .bars i{width:2.2px}
+.main-island .mini:not(.expanded) .persistent{gap:4px;padding:3px 3px 3px 6px}
+.main-island .mini:not(.expanded) .persistent b{margin-left:2px}
+.mini .hover-words{max-height:min(80px,max(34px,calc(100vh - 150px)))}
+.panel.music-panel{height:auto;max-height:calc(var(--music-height) - 8px);padding:10px 13px 26px;gap:7px}
+.music-panel header{height:36px;flex:none;padding:0 2px;gap:8px}
+.music-panel header .circle,.music-panel header .spacer{width:34px;height:34px;flex:none}
+.music-panel header>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-panel .source-pill{max-width:43%;flex:none;min-height:31px}
+.music-panel .detail{display:flex;flex-direction:column;min-height:0;padding:0 3px;gap:8px}
+.music-panel .detail-track{display:flex;align-items:center;text-align:left;gap:11px;min-width:0;flex:none}
+.main-island .music-panel .detail-track .large{width:76px;height:76px;border-radius:16px;box-shadow:none}
+.music-panel .detail-meta{min-width:0;flex:1}
+.main-island .music-panel .detail-meta h2{margin:0;font-size:20px;line-height:1.16}
+.main-island .music-panel .detail-meta small{margin-top:4px;font-size:12px}
+.music-panel .equalizer{flex:none;padding:0}
+.music-panel .equalizer .bars{margin:0}
+.main-island .music-panel .words{height:auto;min-height:0;max-height:128px;padding:5px 3px 6px;flex:0 1 auto}
+.music-panel .words .current{font-size:17px}
+.music-panel .seek{margin:0;flex:none}
+.music-panel .seek input{min-width:0}
+.music-panel .detail>.transport{margin:0;gap:15px;flex:none}
+.music-panel .detail>.transport .play{width:42px;height:42px}
+.music-panel .handle{height:23px}
+@media (max-height:350px){
+ .main-island .music-panel .detail-track .large{width:49px;height:49px}
+ .music-panel .detail{gap:5px}
+ .music-panel header{height:30px}
+}
