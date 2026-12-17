@@ -1,0 +1,17 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+.env
+.env.*
+*.log
+*.jsonl
+*.db
+*.sqlite*
+*.exe
+*.msi
+*.zip
+*.jpg
+*.png
+!src-tauri/icons/icon.png

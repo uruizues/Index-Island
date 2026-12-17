@@ -1,0 +1,87 @@
+<script>
+ export let theme
+ export let animate
+ export let visible=true
+ // Stable phases keep particles in place as the capsule changes size.
+ const motes = Array.from({length:18},(_,i)=>({
+   x:(i*37+7)%100, y:(i*53+13)%100, duration:6+(i*7%11)*.68,
+   phase:-((i*3.71)%12), size:3+(i*7%5), drift:i%2?1:-1
+ }))
+</script>
+
+<div class="glass" aria-hidden="true">
+ {#key theme}
+ <div class="scene" class:still={!animate} class:sleeping={!visible} data-scene={theme}>
+  <div class="light"></div>
+  <div class="detail-light"></div>
+  {#each motes as m,i}
+   <i style:--x={m.x+'%'} style:--y={m.y+'%'} style:--d={m.duration+'s'} style:--delay={m.phase+'s'} style:--size={m.size+'px'} style:--sign={m.drift}></i>
+  {/each}
+ </div>
+ {/key}
+</div>
+
+<style>
+ .glass{overflow:hidden;pointer-events:none;container-type:size}
+ .scene,.light,.detail-light,.scene i{position:absolute;pointer-events:none}
+ .scene{inset:0;animation:arrive .48s ease-out;mask-image:linear-gradient(to right,#000,#0007 32%,#0007 68%,#000)}
+ .light,.detail-light{inset:0}
+ .scene i{left:var(--x);top:var(--y);width:var(--size);height:var(--size);border-radius:50%;background:var(--accent);opacity:.5}
+ .scene i:nth-child(3n){scale:.65}
+ .scene i:nth-child(even){scale:.78}
+ .scene i:nth-child(4n){opacity:.28}
+ @keyframes arrive{from{opacity:0}}
+ @keyframes sway{from{transform:translate(-14%,8%) scale(1.34)}to{transform:translate(14%,-8%) scale(1.34)}}
+ @keyframes roll{to{transform:rotate(360deg)}}
+ @keyframes shimmer{0%,100%{opacity:.12;transform:scale(.6)}50%{opacity:.66;transform:scale(1.1)}}
+ @keyframes fall{
+  0%{transform:translate(0,-12px) rotate(0);opacity:0}
+  12%{opacity:.65}
+  45%{transform:translate(calc(22px * var(--sign)),45cqh) rotate(145deg)}
+  86%{opacity:.44}
+  100%{transform:translate(calc(-16px * var(--sign)),calc(100cqh + 14px)) rotate(330deg);opacity:0}
+ }
+ /* Index — colour sampled from the artwork. */
+ [data-scene="0"] .light{inset:-25%;background:radial-gradient(ellipse at 42% 25%,color-mix(in srgb,var(--accent) 38%,transparent),transparent 56%);animation:sway 7s ease-in-out infinite alternate}
+ [data-scene="0"] .detail-light{background:radial-gradient(ellipse at 78% 102%,#93b8ff55,transparent 58%);animation:sway 8s ease-in-out infinite alternate-reverse}
+ [data-scene="0"] i{width:2px;height:2px;animation:shimmer var(--d) var(--delay) ease-in-out infinite}
+ /* Spring — two kinds of petals, drifting from the canopy. */
+ [data-scene="1"] .light{background:radial-gradient(ellipse at 20% 5%,#77f1a86b,transparent 49%),radial-gradient(ellipse at 85% 78%,#ff92ba66,transparent 45%);animation:sway 7s infinite alternate}
+ [data-scene="1"] i,[data-scene="3"] i,[data-scene="4"] i{top:0;animation:fall var(--d) var(--delay) linear infinite}
+ [data-scene="1"] i{border-radius:90% 15% 80% 30%;height:calc(var(--size) * 1.65);background:linear-gradient(45deg,#ff82b4,#fff1ed)}
+ [data-scene="1"] i:nth-child(3n){background:#b3ffc0}
+ /* Summer — revolving sunlight and floating sparks. */
+ [data-scene="2"] .light{inset:auto;left:86%;top:12%;width:180cqmax;aspect-ratio:1;translate:-50% -50%;background:repeating-conic-gradient(#ffda811c 0 5deg,transparent 9deg 23deg);animation:roll 50s infinite linear}
+ [data-scene="2"] .detail-light{background:radial-gradient(ellipse at 88% 14%,#ffbd4f99,transparent 42%);animation:sway 6s ease-in-out infinite alternate}
+ [data-scene="2"] i{width:3px;height:3px;box-shadow:0 0 7px 2px #ffc76899;animation:shimmer calc(var(--d)*.5) var(--delay) infinite}
+ /* Autumn — copper leaves in a crosswind. */
+ [data-scene="3"] .light{background:radial-gradient(ellipse at 30% 60%,#e46e2366,transparent 52%);animation:sway 5s infinite alternate-reverse}
+ [data-scene="3"] i{width:calc(var(--size)*1.8);height:calc(var(--size)*1.9);background:linear-gradient(105deg,#ffa22c 50%,#cf5521 51%);border-radius:0;clip-path:polygon(50% 0,65% 35%,97% 23%,80% 61%,100% 65%,55% 83%,49% 100%,45% 83%,0 65%,20% 60%,5% 22%,36% 35%)}
+ [data-scene="3"] i:nth-child(odd){background:#ffd087;animation-direction:reverse;animation-name:gust}
+ @keyframes gust{from{transform:translate(10cqw,110cqh) rotate(540deg);opacity:0}35%,70%{opacity:.65}to{transform:translate(-32cqw,-12px) rotate(0);opacity:0}}
+ /* Winter — aurora behind snow. */
+ [data-scene="4"] .light{inset:-8%;background:radial-gradient(ellipse at 30% 20%,#69ffdc88,transparent 45%),radial-gradient(ellipse at 80% 86%,#918eff88,transparent 48%);animation:sway 6s infinite alternate ease-in-out}
+ [data-scene="4"] i{background:#ffffff;width:calc(var(--size)*.65);height:calc(var(--size)*.65);box-shadow:0 0 4px #bceeffaa}
+ [data-scene="4"] i:nth-child(4n){scale:1.55;clip-path:polygon(40% 0,60% 0,60% 36%,94% 20%,100% 39%,68% 50%,100% 67%,90% 82%,60% 64%,60% 100%,40% 100%,40% 64%,10% 82%,0 67%,32% 50%,0 39%,6% 20%,40% 36%)}
+ [data-scene="sun"] .light{width:160cqmax;aspect-ratio:1;inset:auto;left:77%;top:10%;translate:-50% -50%;background:repeating-conic-gradient(#ffeb992b 0 6deg,transparent 11deg 26deg);animation:roll 55s linear infinite}
+ [data-scene="sun"] .detail-light{background:radial-gradient(ellipse at 75% 12%,#ffb25faa,transparent 52%);animation:sway 9s infinite alternate}
+ [data-scene="stars"] i,[data-scene="sun"] i,[data-scene="waiting"] i{width:2px;height:2px;box-shadow:0 0 5px var(--accent);animation:shimmer var(--d) var(--delay) ease-in-out infinite}
+ [data-scene="stars"] .light{background:radial-gradient(ellipse at 30% 0%,#8c65ff88,transparent 55%);animation:sway 9s infinite alternate}
+ [data-scene="clouds"] i,[data-scene="mist"] i{display:none}
+ [data-scene="clouds"] .light,[data-scene="clouds"] .detail-light,[data-scene="mist"] .light,[data-scene="mist"] .detail-light{background:radial-gradient(ellipse at 20% 20%,#fff5,transparent 46%),radial-gradient(ellipse at 76% 74%,#c2d7ff44,transparent 48%);animation:sway 8s ease-in-out infinite alternate}
+ [data-scene="clouds"] .detail-light,[data-scene="mist"] .detail-light{animation-direction:alternate-reverse;animation-duration:12s;opacity:.65}
+ [data-scene="mist"] .detail-light{background:repeating-linear-gradient(3deg,#d9ffff1a,transparent 25px,#d9ffff1a 53px)}
+ [data-scene="snow"] i{top:0;width:4px;height:4px;background:white;box-shadow:0 0 4px #fff8;animation:fall var(--d) var(--delay) linear infinite}
+ [data-scene="rain"] i,[data-scene="storm"] i{width:1.5px;height:clamp(7px,4cqh,20px);top:0;background:linear-gradient(transparent,#c4ecff);animation:rainfall calc(var(--d)*.145) linear var(--delay) infinite}
+ @keyframes rainfall{from{transform:translate(24px,-22px) rotate(12deg)}to{transform:translate(-12cqh,104cqh) rotate(12deg)}}
+ [data-scene="storm"] .light{background:radial-gradient(ellipse at 80% 6%,#cebdfb80,transparent 60%);animation:storm 7s ease-in-out infinite}
+ @keyframes storm{0%,55%,80%,100%{opacity:.08}64%{opacity:.9}}
+ @container (max-height:140px){
+  .scene{mask-image:linear-gradient(#000,#0008 40%,#0008 60%,#000)}
+  .scene i:nth-of-type(n+12){display:none}
+  .scene i{animation-duration:calc(var(--d)*.65)}
+  .scene[data-scene="rain"] i,.scene[data-scene="storm"] i{animation-duration:calc(var(--d)*.09)}
+ }
+ .scene.still{animation:none}
+ .scene.still,.scene.still *,.scene.sleeping,.scene.sleeping *{animation-play-state:paused!important}
+</style>
