@@ -31,3 +31,11 @@ src-tauri/src/metrics.rs
 src-tauri/src/system.rs
 src-tauri/src/visibility.rs
 src-tauri/src/wireless.rs
+docs/screenshots/appearance.webp
+docs/screenshots/compact.webp
+docs/screenshots/connections.webp
+docs/screenshots/hero.webp
+docs/screenshots/media.webp
+docs/screenshots/resources.webp
+docs/screenshots/settings.webp
+docs/screenshots/weather.webp
