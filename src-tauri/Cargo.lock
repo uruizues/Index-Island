@@ -1737,7 +1737,7 @@ dependencies = [
 
 [[package]]
 name = "index"
-version = "0.9.0"
+version = "0.9.5"
 dependencies = [
  "base64 0.22.1",
  "brightness",

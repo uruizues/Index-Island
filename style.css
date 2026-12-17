@@ -110,3 +110,35 @@ h2{margin:18px 0 3px;letter-spacing:-.6px}
 .weather i:nth-child(2n){filter:blur(.7px)}
 .mini{transition:padding .28s,height .28s}
 .mini span:not(.rise){font-variant-numeric:tabular-nums}
+
+/* Karaoke fills each syllable without moving the line as playback advances. */
+.karaoke,.next-lyric,.verse-line{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;line-height:1.28}
+.karaoke{font-weight:600;color:#fff;box-decoration-break:clone}
+.syllable{
+ color:#fff9;
+ background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 45%,white) 0%,var(--accent) var(--fill),transparent var(--fill));
+ background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+ -webkit-text-stroke:.35px #fff3;
+}
+.syllable::selection{background:none}
+@supports not (background-clip:text){.syllable{-webkit-text-fill-color:currentColor}}
+@media (prefers-reduced-motion:reduce){.karaoke,.words div{animation:none}}
+.lyric-scroll{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#fff5 transparent;cursor:auto}
+.mini .caption-lyrics{text-align:center;min-width:0}
+.compact-line{max-height:34px}
+.hover-words{position:absolute;inset:113px 16px auto;max-height:63px;text-align:center;padding:1px 5px 4px;line-height:1.28}
+.hover-words .next-lyric,.words .next-lyric{color:#fffa;margin-top:3px}
+.words{height:130px;display:block;padding:8px 0}
+.words .current,.words .next-lyric{animation:rise .35s ease-out}
+.detail h2,.detail small{overflow-wrap:anywhere}
+.verse-line{display:block;flex:1;min-width:0;max-height:30px;overflow:auto;text-align:left}
+.syllable{background-image:linear-gradient(90deg,color-mix(in srgb,var(--accent) 45%,white),var(--accent) var(--fill),#fff8 var(--fill),#fff8)}
+
+.source-pill{max-width:145px;min-height:34px;padding:0 10px;gap:6px;border-radius:20px;background:#ffffff11;color:var(--accent);font-size:11px}
+.source-pill span,.source-list button b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.source-list{max-height:490px;overflow:auto;touch-action:pan-y;display:grid;align-content:start;gap:5px}
+.source-list button{justify-content:flex-start;gap:12px;width:100%;text-align:left;padding:9px 10px;border-radius:12px;min-height:49px}
+.source-list button[aria-pressed=true]{background:#ffffff12;color:var(--accent)}
+.source-list button div{display:grid;flex:1;min-width:0}
+.source-list p{margin:8px 10px;color:#fffb;line-height:1.55}
+.transport button:disabled,.source-list button:disabled{opacity:.42;cursor:default;filter:none;scale:1}

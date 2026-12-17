@@ -1,9 +1,9 @@
 {
   "name": "index-island",
-  "version": "0.9.0",
+  "version": "0.9.5",
   "description": "A compact Windows control island for media, weather and everyday system controls.",
   "scripts": {
-    "test": "node test-data.mjs",
+    "test": "node test-data.mjs && node test-hover.mjs && node test-parity.mjs",
     "build": "vite build",
     "dev": "vite",
     "desktop": "tauri build --no-bundle"

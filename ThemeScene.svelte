@@ -63,6 +63,30 @@
  [data-scene="4"] .light{inset:-8%;background:radial-gradient(ellipse at 30% 20%,#69ffdc88,transparent 45%),radial-gradient(ellipse at 80% 86%,#918eff88,transparent 48%);animation:sway 6s infinite alternate ease-in-out}
  [data-scene="4"] i{background:#ffffff;width:calc(var(--size)*.65);height:calc(var(--size)*.65);box-shadow:0 0 4px #bceeffaa}
  [data-scene="4"] i:nth-child(4n){scale:1.55;clip-path:polygon(40% 0,60% 0,60% 36%,94% 20%,100% 39%,68% 50%,100% 67%,90% 82%,60% 64%,60% 100%,40% 100%,40% 64%,10% 82%,0 67%,32% 50%,0 39%,6% 20%,40% 36%)}
+ /* Optional style packs: embers, atlas, resonance, prism, radar. */
+ @keyframes sweep{0%{transform:translateX(-20cqw);opacity:0}20%,75%{opacity:.8}100%{transform:translateX(130cqw);opacity:0}}
+ @keyframes lift{from{transform:translate(0,8px);opacity:0}25%{opacity:.7}to{transform:translate(calc(20px * var(--sign)),-105cqh);opacity:0}}
+ [data-scene="6"] .light{width:32%;background:linear-gradient(115deg,transparent 25%,#ffcb7040 46%,#ffdc8a66 48%,transparent 50%,#ffbe5e33 52%,transparent 73%);animation:sweep 7s ease-in-out infinite}
+ [data-scene="6"] i{width:2px;height:var(--size);top:100%;background:#ffbb5d;box-shadow:0 0 6px #ff5a00;animation:lift calc(var(--d)*.72) var(--delay) linear infinite}
+ [data-scene="7"] .light{background:repeating-linear-gradient(0deg,#ffecbd30 0 1px,transparent 1px 25px);inset:-25px 0;animation:lines 6s linear infinite}
+ @keyframes lines{to{transform:translateY(-25px)}}
+ [data-scene="7"] i{border-radius:0;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);width:calc(var(--size)*2);height:calc(var(--size)*2);animation:shimmer calc(var(--d)*.55) var(--delay) ease-in-out infinite}
+ [data-scene="8"] .light{background:radial-gradient(ellipse at 80% 58%,#bc67ff70,transparent 55%);animation:sway 4.5s ease-in-out infinite alternate}
+ [data-scene="8"] i{top:30%;left:85%;width:95cqw;height:95cqw;translate:-50% -50%;background:none;border:2px solid #e8afff80;animation:ripple 7s linear infinite;scale:1}
+ [data-scene="8"] i:nth-of-type(2){animation-delay:-1.75s}
+ [data-scene="8"] i:nth-of-type(3){animation-delay:-3.5s}
+ [data-scene="8"] i:nth-of-type(4){animation-delay:-5.25s}
+ [data-scene="8"] i:nth-of-type(n+5){display:none}
+ @keyframes ripple{0%{opacity:0;transform:scale(.03)}17%{opacity:.65}100%{opacity:0;transform:scale(1.75)}}
+ [data-scene="9"] .light,[data-scene="9"] .detail-light{inset:-18%;background:radial-gradient(ellipse at 25% 35%,#ff619980,transparent 46%);animation:sway 6s infinite alternate ease-in-out}
+ [data-scene="9"] .detail-light{background:radial-gradient(ellipse at 70% 65%,#4fffee70,transparent 45%);animation-direction:alternate-reverse}
+ [data-scene="9"] i{background:#ffcc78;animation:paint var(--d) var(--delay) infinite alternate ease-in-out}
+ [data-scene="9"] i:nth-child(3n){background:#61ffe6}
+ [data-scene="9"] i:nth-child(even){background:#ffabdc}
+ @keyframes paint{to{transform:translate(calc(28px * var(--sign)),10cqh) scale(1.6);opacity:.12}}
+ [data-scene="10"] .light{width:18%;background:linear-gradient(90deg,transparent,#52ffce35 95%,#97ffe880 98%,transparent);animation:sweep 6s linear infinite}
+ [data-scene="10"] i{height:1px;width:calc(var(--size)*4);border-radius:0;animation:trace var(--d) var(--delay) steps(14) infinite}
+ @keyframes trace{0%,60%,100%{opacity:0}65%,85%{opacity:.68}95%{transform:translateX(45px)}}
  [data-scene="sun"] .light{width:160cqmax;aspect-ratio:1;inset:auto;left:77%;top:10%;translate:-50% -50%;background:repeating-conic-gradient(#ffeb992b 0 6deg,transparent 11deg 26deg);animation:roll 55s linear infinite}
  [data-scene="sun"] .detail-light{background:radial-gradient(ellipse at 75% 12%,#ffb25faa,transparent 52%);animation:sway 9s infinite alternate}
  [data-scene="stars"] i,[data-scene="sun"] i,[data-scene="waiting"] i{width:2px;height:2px;box-shadow:0 0 5px var(--accent);animation:shimmer var(--d) var(--delay) ease-in-out infinite}
@@ -79,6 +103,7 @@
  @container (max-height:140px){
   .scene{mask-image:linear-gradient(#000,#0008 40%,#0008 60%,#000)}
   .scene i:nth-of-type(n+12){display:none}
+  .scene[data-scene="8"] i{animation-duration:7s}
   .scene i{animation-duration:calc(var(--d)*.65)}
   .scene[data-scene="rain"] i,.scene[data-scene="storm"] i{animation-duration:calc(var(--d)*.09)}
  }

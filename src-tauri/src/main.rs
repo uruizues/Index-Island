@@ -14,6 +14,25 @@ mod visibility;
 fn quit(app: tauri::AppHandle) {
     app.exit(0)
 }
+#[tauri::command]
+fn island_pointer(window: tauri::WebviewWindow) -> Option<serde_json::Value> {
+    use windows::Win32::{
+        Foundation::{HWND, POINT},
+        Graphics::Gdi::ScreenToClient,
+        UI::WindowsAndMessaging::{GetCursorPos, IsWindowVisible},
+    };
+    let hwnd = HWND(window.hwnd().ok()?.0);
+    let mut point = POINT::default();
+    unsafe {
+        if !IsWindowVisible(hwnd).as_bool()
+            || GetCursorPos(&mut point).is_err()
+            || !ScreenToClient(hwnd, &mut point).as_bool()
+        {
+            return None;
+        }
+    }
+    Some(serde_json::json!({"x":point.x,"y":point.y}))
+}
 fn tray(app: &tauri::App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Показать Index", true, None::<&str>)?;
     let hide = MenuItem::with_id(app, "hide", "Скрыть капсулу", true, None::<&str>)?;
@@ -75,6 +94,7 @@ fn main() {
             media::forecast,
             media::cities,
             quit,
+            island_pointer,
             metrics::metrics
         ])
         .setup(|app| {
@@ -83,13 +103,12 @@ fn main() {
             let win = app.get_webview_window("main").unwrap();
             if let Some(m) = win.primary_monitor()? {
                 let s = m.scale_factor();
-                let w = (524.0 * s).round().min(m.size().width as f64) as i32;
                 win.set_position(tauri::PhysicalPosition::new(
-                    m.position().x + (m.size().width as i32 - w) / 2,
+                    m.position().x,
                     m.position().y,
                 ))?;
                 win.set_size(tauri::LogicalSize::new(
-                    w as f64 / s,
+                    m.size().width as f64 / s,
                     (m.size().height as f64 / s - 45.).min(820.),
                 ))?;
             }

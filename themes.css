@@ -45,6 +45,18 @@
 [data-theme="3"] .glass{background:repeating-linear-gradient(45deg,#ffc08906 0 1px,transparent 1px 5px),linear-gradient(160deg,#653321,#231713 73%,#483421)}
 [data-theme="4"] .glass{background:linear-gradient(120deg,#c8f4ff19,transparent 46%),repeating-linear-gradient(60deg,#aaeaff08 0 1px,transparent 1px 22px),linear-gradient(170deg,#28445c,#0b172a)}
 [data-theme="4"] .ornament{animation:drift 7s infinite alternate}
+[data-theme="6"] .glass{background:repeating-linear-gradient(135deg,#a4653612 0 2px,transparent 2px 8px),linear-gradient(120deg,#591414,#210a10 75%)}
+[data-theme="7"] .glass{background:repeating-linear-gradient(#cfb88111 0 1px,transparent 1px 25px),linear-gradient(130deg,#393633,#151518 60%,#30291d)}
+[data-theme="8"] .glass{background:repeating-radial-gradient(ellipse at 95% 0%,transparent 0 17px,#cb99ff10 18px 20px,transparent 21px 31px),linear-gradient(150deg,#452263,#1d1029)}
+[data-theme="8"] .play{box-shadow:0 0 0 3px #371848,0 0 0 5px #ad70cf}
+[data-theme="9"] .glass{background:radial-gradient(#ffbdde19 1px,transparent 2px) 0 0/7px 7px,radial-gradient(ellipse at 0% 40%,#742239,transparent 55%),radial-gradient(ellipse at 90% 80%,#15545a,transparent 70%),#171120}
+[data-theme="9"] .ornament{border:10px double;border-radius:50%}
+[data-theme="10"] .glass{background:repeating-linear-gradient(0deg,#22ffcb08 0 1px,transparent 1px 4px),linear-gradient(120deg,#133831,#080f12)}
+[data-theme="10"] .ornament{background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 7px);font-size:100px;top:8px}
+[data-theme="6"] section{box-shadow:inset 0 0 0 1px #d6a66166}
+[data-theme="7"] section{outline:1px solid #eee3bc42;outline-offset:-5px}
+[data-theme="9"] .media img{border-radius:50%;outline:2px solid #ffc1af70;outline-offset:2px}
+[data-theme="10"] .level{background:#54c6b01c}
 .panel>.weather:not(.big){min-height:120px}
 .panel>:is(.player,.weather,header,.widgets,.levels,.switches){flex-shrink:0}
 .panel>.player{padding:12px 16px 9px}
@@ -172,3 +184,6 @@ button:disabled,input:disabled{opacity:.5;cursor:default}
 .amount{padding:10px 0 16px;border-top:1px solid #fff2}
 .amount strong{color:var(--accent)}
 .token-report{overflow:auto;max-height:490px}
+
+.panel .skins.with-weather{max-height:295px;flex-shrink:0;align-content:start;padding:1px 5px 5px 1px;overscroll-behavior:contain;touch-action:pan-y}
+.panel .skins.with-weather button{min-height:74px;height:74px}

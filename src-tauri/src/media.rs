@@ -1,6 +1,9 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 use windows::{
     Media::Control::{
         GlobalSystemMediaTransportControlsSession as Session,
@@ -36,65 +39,158 @@ fn cover(
         STANDARD.encode(buf)
     ))
 }
-fn spotify() -> windows::core::Result<Option<Session>> {
-    let list = Manager::RequestAsync()?.get()?.GetSessions()?;
-    let mut paused = None;
-    for i in 0..list.Size()? {
-        let s = list.GetAt(i)?;
-        if s.SourceAppUserModelId()?
-            .to_string()
-            .to_lowercase()
-            .contains("spotify")
-        {
-            if s.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing {
-                return Ok(Some(s));
-            }
-            paused = Some(s)
-        }
-    }
-    Ok(paused)
+fn is_spotify(source: &str) -> bool {
+    let source = source.to_ascii_lowercase();
+    source == "spotify.exe"
+        || source == "spotify"
+        || source == "spotifyab.spotifymusic_zpdnekdrzrea0!spotify"
 }
-fn read(action: &str, position: f64, known: &str) -> windows::core::Result<Value> {
-    let Some(s) = spotify()? else {
-        return Ok(Value::Null);
-    };
-    let op = match action {
-        "toggle" => Some(s.TryTogglePlayPauseAsync()?),
-        "next" => Some(s.TrySkipNextAsync()?),
-        "prev" => Some(s.TrySkipPreviousAsync()?),
-        "seek" => Some(s.TryChangePlaybackPositionAsync((position.max(0.) * 1e7) as i64)?),
-        _ => None,
-    };
-    if let Some(op) = op {
-        return Ok(json!(op.get()?));
+
+struct Entry {
+    id: String,
+    session: Session,
+    playing: bool,
+    system_current: bool,
+}
+
+fn entries(manager: &Manager) -> windows::core::Result<Vec<Entry>> {
+    let current = manager.GetCurrentSession().ok();
+    let list = manager.GetSessions()?;
+    let mut entries = Vec::new();
+    for index in 0..list.Size()? {
+        // A player can exit while Windows enumerates sessions. Don't drop every other source.
+        let Ok(session) = list.GetAt(index) else { continue };
+        let Ok(id) = session.SourceAppUserModelId() else { continue };
+        let id = id.to_string();
+        if id.is_empty() {
+            continue;
+        }
+        let playing = session
+            .GetPlaybackInfo()
+            .and_then(|info| info.PlaybackStatus())
+            .is_ok_and(|status| status == Status::Playing);
+        entries.push(Entry {
+            id,
+            playing,
+            system_current: current.as_ref() == Some(&session),
+            session,
+        });
     }
+    Ok(entries)
+}
+
+fn select<'a>(entries: &'a [Entry], source: &str, previous: &str) -> Option<&'a Entry> {
+    entries
+        .iter()
+        .filter(|entry| source.is_empty() || entry.id == source)
+        // Prefer live media, then the Windows-selected session, then the existing
+        // display to avoid swapping between equally ranked apps every poll.
+        .max_by_key(|entry| (entry.playing, entry.system_current, entry.id == previous))
+}
+
+fn snapshot(entry: &Entry, known: &str) -> windows::core::Result<Value> {
+    let s = &entry.session;
     let props = s.TryGetMediaPropertiesAsync()?.get()?;
     let title = props.Title()?.to_string();
     let artist = props.Artist()?.to_string();
     let album = props.AlbumTitle()?.to_string();
-    let key = format!("{artist}\n{title}\n{album}");
-    let playing = s.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing;
-    let timeline = s.GetTimelineProperties()?;
-    let duration = timeline.EndTime()?.Duration as f64 / 1e7;
-    let stamp = timeline.LastUpdatedTime()?.UniversalTime as f64 / 1e7 - 11644473600.;
-    let delta = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs_f64()
-        - stamp;
-    let mut pos = timeline.Position()?.Duration as f64 / 1e7;
-    if playing && delta > 0. && delta < duration {
-        pos += delta
+    if title.is_empty() {
+        return Ok(Value::Null);
     }
-    Ok(
-        json!({"key":key,"title":title,"artist":artist,"album":album,"playing":playing,"duration":duration,"time":pos.max(0.).min(duration.max(0.)),"cover":if key!=known{cover(&props)}else{None}}),
-    )
+    let key = format!("{}\n{artist}\n{title}\n{album}", entry.id);
+    // Browser/video/live players may not publish timeline properties or controls.
+    let mut duration = 0.0f64;
+    let mut pos = 0.0f64;
+    if let Ok(timeline) = s.GetTimelineProperties() {
+        let start = timeline.StartTime().map_or(0.0, |time| time.Duration as f64 / 1e7);
+        duration = timeline
+            .EndTime()
+            .map_or(0.0, |time| (time.Duration as f64 / 1e7 - start).max(0.));
+        pos = timeline.Position().map_or(0.0, |time| time.Duration as f64 / 1e7 - start);
+        if entry.playing && duration > 0. {
+            if let Ok(updated) = timeline.LastUpdatedTime() {
+                let stamp = updated.UniversalTime as f64 / 1e7 - 11644473600.;
+                let delta = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs_f64()
+                    - stamp;
+                if delta > 0. && delta < duration {
+                    pos += delta;
+                }
+            }
+        }
+        if duration > 0. {
+            pos = pos.min(duration);
+        }
+    }
+    let controls = s.GetPlaybackInfo().and_then(|info| info.Controls()).ok();
+    let supports = |test: fn(&windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackControls) -> windows::core::Result<bool>| {
+        controls.as_ref().is_some_and(|controls| test(controls).unwrap_or(false))
+    };
+    Ok(json!({
+        "key": key, "title": title, "artist": artist, "album": album,
+        "source": entry.id, "spotify": is_spotify(&entry.id),
+        "playing": entry.playing, "duration": duration, "time": pos.max(0.),
+        "cover": if key != known { cover(&props) } else { None },
+        "controls": {
+            "toggle": supports(|c| c.IsPlayPauseToggleEnabled())
+                || if entry.playing { supports(|c| c.IsPauseEnabled()) } else { supports(|c| c.IsPlayEnabled()) },
+            "next": supports(|c| c.IsNextEnabled()),
+            "prev": supports(|c| c.IsPreviousEnabled()),
+            "seek": supports(|c| c.IsPlaybackPositionEnabled()),
+        },
+    }))
 }
+
+fn read(action: &str, position: f64, known: &str, source: &str, previous: &str) -> windows::core::Result<Value> {
+    let manager = Manager::RequestAsync()?.get()?;
+    let entries = entries(&manager)?;
+    let selected = select(&entries, source, previous);
+    if action == "read" {
+        let mut sources = BTreeMap::new();
+        for entry in &entries {
+            let playing = sources.entry(&entry.id).or_insert(false);
+            *playing |= entry.playing;
+        }
+        let sources: Vec<Value> = sources.into_iter()
+            .map(|(id, playing)| json!({"id": id, "playing": playing}))
+            .collect();
+        let current = selected.and_then(|entry| snapshot(entry, known).ok());
+        return Ok(json!({"sources": sources, "current": current}));
+    }
+    // Never redirect a command to a different app if the displayed one went away.
+    let Some(entry) = selected.filter(|_| !source.is_empty()) else {
+        return Ok(json!(false));
+    };
+    let s = &entry.session;
+    let op = match action {
+        "toggle" => {
+            let playback = s.GetPlaybackInfo()?.Controls()?;
+            if playback.IsPlayPauseToggleEnabled()? {
+                s.TryTogglePlayPauseAsync()?
+            } else if entry.playing {
+                s.TryPauseAsync()?
+            } else {
+                s.TryPlayAsync()?
+            }
+        },
+        "next" => s.TrySkipNextAsync()?,
+        "prev" => s.TrySkipPreviousAsync()?,
+        "seek" => {
+            let start = s.GetTimelineProperties()?.StartTime()?.Duration;
+            s.TryChangePlaybackPositionAsync(start.saturating_add((position.max(0.) * 1e7) as i64))?
+        },
+        _ => return Ok(json!(false)),
+    };
+    Ok(json!(op.get()?))
+}
+
 #[tauri::command]
-pub async fn media(action: String, position: f64, known: String) -> Result<Value, String> {
+pub async fn media(action: String, position: f64, known: String, source: String, previous: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let init = unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_ok();
-        let out = read(&action, position, &known).map_err(|e| e.to_string());
+        let out = read(&action, position, &known, &source, &previous).map_err(|e| e.to_string());
         if init {
             unsafe { RoUninitialize() }
         }
@@ -130,11 +226,15 @@ fn fetch(title: &str, artist: &str, album: &str, duration: u64) -> Result<String
 }
 #[tauri::command]
 pub async fn synced(
+    source: String,
     title: String,
     artist: String,
     album: String,
     duration: u64,
 ) -> Result<String, String> {
+    if !is_spotify(&source) {
+        return Ok(String::new());
+    }
     tauri::async_runtime::spawn_blocking(move || {
         let result = fetch(&title, &artist, &album, duration);
         if !album.is_empty() && result.as_ref().is_err_and(|e| e.contains("404")) {

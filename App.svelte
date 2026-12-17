@@ -4,12 +4,15 @@
  import ThemeScene from './ThemeScene.svelte'
  import {invoke} from '@tauri-apps/api/core'
  import {listen} from '@tauri-apps/api/event'
- import {themes,getLyrics,compact,number,accent} from './live.js'
+ import {themes,weatherTheme,getLyrics,compact,number,accent} from './live.js'
+ import {karaokeParts,syllableFill} from './karaoke.js'
+ import {mediaActivity,advanceMediaIdle} from './media-idle.js'
  import {RefreshCw,LockKeyhole,ArrowUpRight,MapPin,Search,Speaker,Cpu,Terminal,CloudRain,CloudFog,CloudLightning,CloudSun,Palette} from '@lucide/svelte'
  import {onMount} from 'svelte'
  import {spring} from 'svelte/motion'
  import {isTauri} from '@tauri-apps/api/core'
- import {cursorPosition,getCurrentWindow} from '@tauri-apps/api/window'
+ import {getCurrentWindow} from '@tauri-apps/api/window'
+ import {makeHover,physicalHit,withDeadline} from './hover.js'
  import {Wifi,Bluetooth,Moon,MicOff,Sun,Volume2,VolumeX,Settings2,ChevronLeft,ChevronRight,Pause,Play,SkipBack,SkipForward,CloudSnow,Cloud,MoonStar,Wind,Droplets,Eye,Power,Music2,Headphones,AudioLines,Check} from '@lucide/svelte'
  import a from './cover0.svg'
  import b from './cover1.svg'
@@ -22,7 +25,9 @@
  let track=0, time=0, playing=!native, now=new Date(), vol=native?0:68, light=native?0:42, flags=native?[null,null,null,null]:[true,true,false,false]
  let usageEnabled=localStorage.getItem('usageEnabled')==='on'
  $: localStorage.setItem('usageEnabled',usageEnabled?'on':'off')
- let page='home', open=false, preview=false, hover=true, lyrics=!native||localStorage.getItem('lyricsEnabled')==='on', idle=native, box, timer, drag, suppress=false, width=innerWidth,height=innerHeight
+ let page='home', open=false, preview=false, hover=true, lyrics=!native||localStorage.getItem('lyricsEnabled')==='on', idle=native, box, drag, suppress=false, width=innerWidth,height=innerHeight
+ const hoverState=makeHover(value=>preview=value)
+ const eligible=()=>hover&&!open&&!idle&&!drag
  const amount=spring(0,{stiffness:.115,damping:.59,precision:.0005})
  const peek=spring(0,{stiffness:.14,damping:.63,precision:.001})
  const size=spring(265,{stiffness:.105,damping:.65})
@@ -36,19 +41,48 @@
  $: animateTheme=themeMotion===null?!followsReducedMotion:themeMotion==='on'
  $: localStorage.setItem('themedIsland',themedIsland?'on':'off')
  $: if(themeMotion!==null)localStorage.setItem('themeMotion',themeMotion)
+ const themeDisplayOrder=themes.map((_,i)=>i).filter(i=>i!==weatherTheme).concat(weatherTheme)
  const savedTheme=Number(localStorage.getItem('theme'))
  let theme=Number.isInteger(savedTheme)&&savedTheme>=0&&savedTheme<themes.length?savedTheme:0, status='', seeking=false, busy=false, ignoreUntil=0
  let history=[], lastCover='', lyricRequest=0
+ let activity=null, weatherOnly=localStorage.getItem('weatherOnly')==='on', lyricFonts=0
+ $: localStorage.setItem('weatherOnly',weatherOnly?'on':'off')
+ $: idle=weatherOnly||(native&&(!activity||activity.idle))
+ $: if(idle)preview=false
+ let mediaSources=[], preferredSource=localStorage.getItem('mediaSource')||'', queuedMediaRefresh=false, mediaGeneration=0
+ $: localStorage.setItem('mediaSource',preferredSource)
+ function sourceLabel(id){
+  const n=id.toLowerCase()
+  if(n==='spotify'||n==='spotify.exe'||n.startsWith('spotifyab.spotifymusic_'))return 'Spotify'
+  if(n.includes('chrome'))return 'Google Chrome'
+  if(n.includes('msedge')||n.startsWith('microsoft.microsoftedge_'))return 'Microsoft Edge'
+  if(n.includes('firefox'))return 'Firefox'
+  if(n.includes('vlc'))return 'VLC'
+  if(n.startsWith('microsoft.zunemusic_'))return 'Медиаплеер Windows'
+  if(n.startsWith('appleinc.applemusic_')||n==='applemusic.exe')return 'Apple Music'
+  return id.split(/[!\\/]/).at(-1).replace(/\.exe$/i,'')||id
+ }
  $: localStorage.setItem('theme',theme)
- $: weatherSkin=theme===themes.length-1
+ $: weatherSkin=theme===weatherTheme
  $: atmosphere=climate(meteo?.current??(native?null:{weather_code:71,is_day:1}))
  $: scene=weatherSkin?atmosphere.kind:theme
  $: skin=weatherSkin?['Погода',themes[theme][1],atmosphere.tint,themes[theme][3]]:themes[theme]||themes[0]
- $: song=native?[current?.cover||a,current?.title||'Spotify',current?.artist||'Включите трек',tint,stamps.map(x=>x.text)]:tracks[track]
+ $: song=native?[current?.cover||a,current?.title||'Медиаплеер',current?.artist||'Включите трек',tint,stamps.map(x=>x.text)]:tracks[track]
  $: lines=song[4]
  $: index=native?stamps.findLastIndex(x=>x.at<=time):Math.floor(time/4)%lines.length
- $: line=lyrics&&playing&&lines[index]?lines[index]:song[1]
- $: size.set(idle?160:Math.min(426,223+line.length*7.7))
+ $: activeLyric=lyrics?(lines[index]||''):''
+ $: nextLyric=lyrics?(lines[index+1]||(!native&&lines[0])||''):''
+ $: line=activeLyric||song[1]
+ $: sung=activeLyric?karaokeParts(native?stamps[index]:{at:index*4,text:activeLyric},native?stamps[index+1]?.at:(index+1)*4,duration):[]
+ $: lyricWidth=measureLyrics(lyrics?lines:[],song[1],lyricFonts)
+ $: size.set(idle?160:Math.min(availableWidth,Math.max(265,lyricWidth+210)))
+ const measureCanvas=document.createElement('canvas').getContext('2d')
+ function measureLyrics(all,title,_fonts){
+  if(!measureCanvas)return 265
+  measureCanvas.font='600 13px "Inter Variable", sans-serif'
+  return Math.ceil(all.reduce((longest,text)=>Math.max(longest,measureCanvas.measureText(text).width),measureCanvas.measureText(title).width))
+ }
+ function toggleWeatherOnly(){weatherOnly=!weatherOnly}
  $: temp=meteo?Math.round(meteo.current.temperature_2m)+'°':native?'—°':'−4°'
  $: sky=condition(meteo?.current?.weather_code,meteo?.current?.is_day)
  $: tokens=usageEnabled?info.tokens:null
@@ -63,33 +97,60 @@
  return [CloudRain,'Дождь']
  }
  function loadLyrics(s){
+ if(native&&!s?.spotify)return
  const id=++lyricRequest
  getLyrics(s).then(data=>{if(id===lyricRequest){stamps=data;status=data.length?'':'Нет текста с таймкодами'}}).catch(e=>{if(id===lyricRequest)status=String(e).includes('404')?'Текст не найден':'LRCLIB недоступен'})
  }
  function toggleLyrics(){
   lyrics=!lyrics
   localStorage.setItem('lyricsEnabled',lyrics?'on':'off')
-  if(lyrics&&native&&current)loadLyrics(current)
+  if(lyrics&&native&&current?.spotify)loadLyrics(current)
   else{lyricRequest++;stamps=[];status=''}
  }
+ function pickMedia(source){
+ if(source===preferredSource){show('music');return}
+ preferredSource=source;mediaGeneration++
+ lyricRequest++;stamps=[];lastCover='';current=null;status=''
+ playing=false;duration=time=0;activity=null;ignoreUntil=0;seeking=false
+ refresh()
+ show('music')
+ }
  async function refresh(){
- if(busy)return
+ if(busy){queuedMediaRefresh=true;return}
  busy=true
+ const preferred=preferredSource, generation=mediaGeneration
  try{
- const s=await invoke('media',{action:'read',position:0,known:lastCover})
- if(!s?.title){lyricRequest++;current=null;idle=true;playing=false;duration=time=0;lastCover='';stamps=[];status='Включите Spotify';return}
+ const result=await invoke('media',{action:'read',position:0,known:lastCover,source:preferred,previous:current?.source||''})
+ if(generation!==mediaGeneration)return
+ mediaSources=result?.sources||[]
+ const s=result?.current
+ if(!s?.title){markMissingMedia();return}
+ activity=mediaActivity(activity,s.playing?'playing':'paused',performance.now())
  if(s.key!==current?.key){
- stamps=[];track++;tint='#ffb18d';status='Ищем текст…';idle=false
- if(lyrics)loadLyrics(s);else status=''
+ lyricRequest++;stamps=[];track++;tint='#ffb18d';status=''
+ if(lyrics&&s.spotify){status='Ищем текст…';loadLyrics(s)}
  }else if(!s.cover)s.cover=current.cover
  if(s.cover&&lastCover!==s.key){lastCover=s.key;accent(s.cover,c=>{if(lastCover===s.key)tint=c})}
  current=s;playing=s.playing;duration=Math.max(0,s.duration)
  if(!seeking&&performance.now()>ignoreUntil)time=s.time
- }catch{status='Нет доступа к Spotify'}finally{busy=false}
+ }catch{if(generation===mediaGeneration){markMissingMedia();status='Нет доступа к медиа Windows'}}finally{
+ busy=false
+ if(queuedMediaRefresh){queuedMediaRefresh=false;refresh()}
+ }
+ }
+ function markMissingMedia(){
+  activity=mediaActivity(activity,'missing',performance.now())
+  if(activity.missing>=3||activity.idle)playing=false
+  if(activity.idle&&current){lyricRequest++;current=null;duration=time=0;lastCover='';stamps=[]}
+  if(activity.idle)status=preferredSource?'Выбранный источник не играет':'Включите музыку или видео'
  }
  async function control(action,position=0){
- try{if(!await invoke('media',{action,position,known:''}))status='Команда недоступна'
- setTimeout(refresh,220)}catch{status='Spotify недоступен'}
+ const source=current?.source
+ if(!source||!current.controls?.[action])return
+ try{
+  if(!await invoke('media',{action,position,known:'',source,previous:source}))notify('Источник не поддерживает эту команду')
+  setTimeout(refresh,220)
+ }catch{notify('Источник медиа недоступен')}
  }
  async function monitor(){
  const includeUsage=usageEnabled&&open&&page==='usage'
@@ -213,24 +274,26 @@
   vol=Math.min(100,Math.max(0,Number(v)));if(vol)muted=false;change('volume',vol)
  }
  function wheel(e){
-  if(e.target.closest('.scroll,input[type=text]')||page==='cities'||radioIndex>=0)return
+  if(e.target.closest('.scroll,.lyric-scroll,input[type=text]')||page==='cities'||radioIndex>=0)return
   e.preventDefault();adjust(vol-Math.sign(e.deltaY)*3)
  }
   $: p=Math.max(0,$amount)
- $: full=Math.min(444,width-24)
+ $: availableWidth=Math.max(1,width-24)
+ $: full=Math.min(availableWidth,page==='music'?Math.max(444,Math.ceil(lyricWidth*1.55)+90):444)
+ $: panelWidth=page==='music'?Math.max(414,full-22):414
  $: peek.set(preview&&!idle?1:0)
- $: small=Math.min(full,$size+(406-$size)*$peek)
- $: base=44+74*$peek
+ $: small=Math.min(availableWidth,$size+(Math.max(406,$size)-$size)*$peek)
+ $: base=44+((activeLyric||nextLyric?182:118)-44)*$peek
  $: tall=Math.min(634,height-32)
- $: ratio=Math.min(1,(full-2)/414,(tall-2)/622)
+ $: ratio=Math.min(1,(full-2)/panelWidth,(tall-2)/622)
  function show(name='home',state=true){
-  if(state&&native)readSystem();if(name==="settings"&&native)behavior();clearTimeout(timer); open=state; page=name; preview=false; amount.set(state?1:0)
+  if(state&&native)readSystem();if(name==="settings"&&native)behavior();hoverState.reset(); open=state; page=name; preview=false; amount.set(state?1:0)
  }
- function enter(){clearTimeout(timer); if(hover&&!open&&!idle&&!drag) timer=setTimeout(()=>preview=true,360)}
- function leave(){clearTimeout(timer); timer=setTimeout(()=>preview=false,230)}
+ function enter(){if(!native)hoverState.sync(true,eligible())}
+ function leave(){if(!native)hoverState.sync(false,eligible())}
  function begin(e){
-  if(e.button||e.target.closest('input,button:not(.handle)')||drag)return
-  clearTimeout(timer); suppress=false
+  if(e.button||e.target.closest('input,select,button:not(.handle),.lyric-scroll')||drag)return
+  hoverState.reset(); suppress=false
   drag={y:e.clientY,last:e.clientY,t:e.timeStamp,start:p,v:0}
   box.setPointerCapture(e.pointerId)
  }
@@ -251,41 +314,58 @@
   else if(!open)show()
   else if(e.clientY>box.getBoundingClientRect().bottom-38)show('home',false)
  }
- function next(d){if(native)return control(d>0?'next':'prev');track=(track+d+3)%3;time=0;playing=true;idle=false}
+ function next(d){if(native)return control(d>0?'next':'prev');track=(track+d+3)%3;time=0;playing=true;weatherOnly=false}
  function mute(){muted=!muted;change('mute',muted)}
- function back(){if(page==='cities')show('weather');else show('home',page!=='home'&&open)}
+ function back(){if(page==='sources')show('music');else if(page==='cities')show('weather');else show('home',page!=='home'&&open)}
  onMount(()=>{
   let last=performance.now(), stopped=false
+  document.fonts?.ready.then(()=>{if(!stopped)lyricFonts++})
   const motionChange=e=>followsReducedMotion=e.matches
   reducedMotion.addEventListener('change',motionChange)
   const tick=setInterval(()=>{
    const t=performance.now()
-   if(native){if(playing&&!seeking)time=Math.min(duration,time+(t-last)/1000)}else if(playing&&!idle){time+=(t-last)/1000;if(time>=196)next(1)}
+   if(native){activity=advanceMediaIdle(activity,t);if(playing&&!seeking&&duration>0)time=Math.min(duration,time+(t-last)/1000)}else if(playing&&!idle){time+=(t-last)/1000;if(time>=196)next(1)}
    last=t;now=new Date()
   },100)
   async function hitTest(){
-   const origin=await win.innerPosition(), scale=await win.scaleFactor()
-   let ignored=false
+   let ignored, outside=true, lastSample=performance.now()
    while(!stopped){
-    const pos=await cursorPosition(), r=box.getBoundingClientRect()
-    const x=(pos.x-origin.x)/scale,y=(pos.y-origin.y)/scale
-    const inside=rect=>rect&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom
-    const outside=!drag&&!inside(r)
-    if(outside!==ignored){await win.setIgnoreCursorEvents(outside);ignored=outside}
-    await new Promise(resolve=>setTimeout(resolve,outside?40:18))
+    try{
+     if(performance.now()-lastSample>800)ignored=undefined
+     const pos=await withDeadline(invoke('island_pointer'))
+     if(stopped)return
+     lastSample=performance.now()
+     if(!pos||!box){
+      hoverState.reset()
+      ignored=undefined
+     }else{
+      const inside=physicalHit(pos,box.getBoundingClientRect(),window.devicePixelRatio)
+      if(inside!==null){
+       outside=!drag&&!inside
+       hoverState.sync(inside,eligible())
+       if(outside!==ignored){await withDeadline(win.setIgnoreCursorEvents(outside));ignored=outside}
+      }
+     }
+    }catch{
+     // A locked desktop or a restarting WebView can fail a sample. Retry
+     // rather than leaving the window permanently click-through.
+     ignored=undefined
+     hoverState.reset()
+    }
+    await new Promise(resolve=>setTimeout(resolve,outside?40:23))
    }
   }
   if(native){
- hitTest().catch(console.error)
+ void hitTest()
  const hideOff=listen("island-hidden",()=>{drag=null;show("home",false)})
  const off=listen('spectrum',e=>spectrum=e.payload)
  refresh();monitor();weatherData();readSystem()
  const radioTimer=setInterval(()=>{if(radioOn)loadRadio()},10000)
  const sys=setInterval(()=>{if(open||preview)readSystem()},2200)
  const a=setInterval(refresh,1100),b=setInterval(monitor,3000),c=setInterval(weatherData,900000)
- return ()=>{stopped=true;reducedMotion.removeEventListener('change',motionChange);clearInterval(tick);clearInterval(radioTimer);clearInterval(sys);clearInterval(a);clearInterval(b);clearInterval(c);off.then(f=>f());hideOff.then(f=>f());clearTimeout(timer)}
+ return ()=>{stopped=true;reducedMotion.removeEventListener('change',motionChange);clearInterval(tick);clearInterval(radioTimer);clearInterval(sys);clearInterval(a);clearInterval(b);clearInterval(c);off.then(f=>f());hideOff.then(f=>f());hoverState.reset()}
  }
-  return ()=>{stopped=true;reducedMotion.removeEventListener('change',motionChange);clearInterval(tick);clearTimeout(timer)}
+  return ()=>{stopped=true;reducedMotion.removeEventListener('change',motionChange);clearInterval(tick);hoverState.reset()}
  })
 </script>
 <svelte:window bind:innerWidth={width} bind:innerHeight={height} on:keydown={e=>{if(e.key==='Escape')back()}} on:blur={()=>{if(open)show('home',false)}} on:pointerdown={e=>{if(!box.contains(e.target))show('home',false)}}/>
@@ -300,13 +380,26 @@
  {#if idle}<svelte:component this={sky[0]} size={18}/><b>{temp}</b><span>{clock}</span>
  {:else}
  <button class="art" aria-label="Открыть плеер" on:click={()=>show('music')}>{#key track}<img src={song[0]} alt=""/>{/key}</button>
- <div class="caption">{#key line+preview}<b class="rise">{preview?song[1]:line}</b>{/key}{#if preview}<small>{song[2]}</small>{/if}</div>
+ <div class="caption" class:caption-lyrics={!preview&&activeLyric}>
+  {#if preview}<b class="rise">{song[1]}</b><small>{song[2]}</small>
+  {:else if activeLyric}{#key track+':'+index}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scroll) -->
+  <div class="lyric-scroll compact-line" role="region" aria-label="Строка песни" tabindex="0">{@render karaoke()}</div>{/key}
+  {:else}<b class="rise">{song[1]}</b>{/if}
+ </div>
  <div class="bars" class:live={native}>{#each [4,7,3,6,2,5,1] as n,i}<i style:height={native?3+spectrum[i]*23+"px":null} style:animation-duration={.33+n*.073+'s'} style:animation-delay={-n*.21+'s'}></i>{/each}</div>
  <button class="persistent" on:click={()=>show("weather")}><svelte:component this={sky[0]} size={15}/>{temp}<b>{clock}</b></button>
- {#if preview}<div class="transport">{@render controls()}</div>{/if}
+ {#if preview}
+ <div class="transport">{@render controls()}</div>
+ {#if activeLyric||nextLyric}
+ <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scroll) -->
+ <div class="hover-words lyric-scroll" role="region" aria-label="Текст мини-плеера" tabindex="0">
+ {#key track+':'+index}{#if activeLyric}{@render karaoke()}{/if}{#if nextLyric}<div class="next-lyric">{nextLyric}</div>{/if}{/key}
+ </div>{/if}
+ {/if}
  {/if}
  </div>
- <div class="panel" inert={!open||p<.65} style:transform={'translateX(-50%) scale('+ratio+')'} style:opacity={(p-.23)*1.45}>
+ <div class="panel" style:width={panelWidth+'px'} inert={!open||p<.65} style:transform={'translateX(-50%) scale('+ratio+')'} style:opacity={(p-.23)*1.45}>
  {#key page}
  {#if page==='home'}
  <header><div><strong>{clock}</strong><small>{now.toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})}</small></div>
@@ -331,18 +424,35 @@
  <div class="row"><button class="media" on:click={()=>show('music')}>{#key track}<img src={song[0]} alt=""/><div><b>{song[1]}</b><small>{song[2]}</small></div>{/key}</button>
  <div class="transport">{@render controls()}</div></div>
  {@render seek()}
- <button class="verse" on:click={()=>show('music')}>{#if native}{@render meter()}{:else}<AudioLines size={17}/>{/if}{#key line}<span class="rise">{line}</span>{/key}<ChevronRight size={15}/></button>
+ <button class="verse" on:click={()=>show('music')}>{#if native}{@render meter()}{:else}<AudioLines size={17}/>{/if}{#key track+':'+index}<span class="verse-line">{#if activeLyric}{@render karaoke()}{:else}{line}{/if}</span>{/key}<ChevronRight size={15}/></button>
  </section>
  {@render weather()}
  {:else}
- <header><button class="circle" aria-label="Назад" on:click={back}><ChevronLeft/></button><b>{page==='music'?'Сейчас играет':({wifi:'Wi-Fi',bluetooth:'Bluetooth',cities:'Выбор города',outputs:'Устройство вывода',weather:'Погода',themes:'Оформление',usage:'Токены Codex',resources:'Ресурсы компьютера'})[page]||'Настройки'}</b><span class="spacer"></span></header>
+ <header><button class="circle" aria-label="Назад" on:click={back}><ChevronLeft/></button><b>{page==='music'?'Сейчас играет':({wifi:'Wi-Fi',bluetooth:'Bluetooth',cities:'Выбор города',outputs:'Устройство вывода',weather:'Погода',themes:'Оформление',usage:'Токены Codex',resources:'Ресурсы компьютера',sources:'Источники медиа'})[page]||'Настройки'}</b>{#if page==='music'&&native}<button class="source-pill" title="Выбрать источник медиа" aria-label="Выбрать источник медиа" on:click={()=>show('sources')}><Music2 size={15}/><span>{current?.source?sourceLabel(current.source):preferredSource?sourceLabel(preferredSource):'Авто'}</span><ChevronRight size={13}/></button>{:else}<span class="spacer"></span>{/if}</header>
  {#if page==='music'}
  <div class="detail">
  {#key track}<img class="large" src={song[0]} alt=""/><h2>{song[1]}</h2><small>{song[2]}</small>{/key}
  {#if native}<div class="equalizer">{@render meter()}</div>{/if}
- <div class="words">{#if lyrics&&lines.length}{#key index+track*10}{#each [-1,0,1] as offset}<div class:current={!offset}>{native?lines[index+offset]||' ':lines[(index+offset+lines.length)%lines.length]}</div>{/each}{/key}{:else}<span>{status||"Текст отключён"}</span>{/if}</div>
+ <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scroll) -->
+ <div class="words lyric-scroll" role="region" aria-label="Текст песни" tabindex="0">
+ {#if lyrics&&lines.length}
+ {#key track+':'+index}
+ {#if activeLyric}<div class="current">{@render karaoke()}</div>{/if}
+ {#if nextLyric}<div class="next-lyric">{nextLyric}</div>{/if}
+ {/key}
+ {:else}<span>{native&&current&&!current.spotify?"Синхронный текст доступен в Spotify":status||"Текст отключён"}</span>{/if}
+ </div>
  {@render seek()}<div class="transport">{@render controls()}</div>
  </div>
+ {:else if page==='sources'}
+ <section class="source-list scroll">
+ <button aria-pressed={!preferredSource} on:click={()=>pickMedia('')}><AudioLines size={18}/><div><b>Автоматически</b><small>Показывать активное медиа Windows</small></div>{#if !preferredSource}<Check size={17}/>{/if}</button>
+ {#each mediaSources as source (source.id)}
+ <button aria-pressed={preferredSource===source.id} title={source.id} on:click={()=>pickMedia(source.id)}><Music2 size={18}/><div><b>{sourceLabel(source.id)}</b><small>{source.playing?'Воспроизводится':'На паузе или ожидает'}</small></div>{#if preferredSource===source.id}<Check size={17}/>{/if}</button>
+ {/each}
+ {#if preferredSource&&!mediaSources.some(x=>x.id===preferredSource)}<button aria-pressed="true" disabled><Music2 size={18}/><div><b>{sourceLabel(preferredSource)}</b><small>Нет активной медиасессии</small></div><Check size={17}/></button>{/if}
+ {#if !mediaSources.length}<p>Запустите музыку или видео. Здесь появятся приложения, которые передают медиасессию в Windows.</p>{/if}
+ </section>
  {:else if radioIndex>=0}
  <section class="radio-power behavior">
  <button data-radio={radioIndex} role="switch" aria-checked={!!radioOn} disabled={radioOn==null||controlling} on:click={()=>toggle(radioIndex)}>
@@ -402,8 +512,8 @@
  <ThemeScene theme={scene} animate={animateTheme} visible={themedIsland}/>
  <div class="sample-content"><svelte:component this={sky[0]} size={16}/><b>{temp}</b><span>{clock}</span><AudioLines size={17}/></div>
  </div>
- <div class="skins" class:with-weather={true}>{#each themes as t,i}
- <button style:font-family={t[1]} style:--tone={t[2]} aria-pressed={i===theme} on:click={()=>theme=i}><span>{t[3]}</span>{i===themes.length-1?"По погоде":t[0]}{#if theme===i}<Check size={16}/>{/if}</button>
+ <div class="skins with-weather scroll" aria-label="Темы оформления">{#each themeDisplayOrder as i}{@const t=themes[i]}
+ <button style:font-family={t[1]} style:--tone={t[2]} aria-pressed={i===theme} on:click={()=>theme=i}><span>{t[3]}</span>{t[0]}{#if theme===i}<Check size={16}/>{/if}</button>
  {/each}</div>
  <section class="behavior theme-controls">
  <button role="switch" aria-checked={themedIsland} on:click={()=>themedIsland=!themedIsland}>Применять тему к островку<span></span></button>
@@ -434,9 +544,10 @@
  <section class="options" class:compact={native}>
  <button on:click={()=>show('themes')}><Palette size={18}/>Оформление · {skin[0]}<ChevronRight/></button>
  {#if native}<button on:click={()=>show('cities')}><MapPin size={18}/>Город · {city?.name||'Выберите город'}<ChevronRight/></button>{/if}
+ {#if native}<button on:click={()=>show('sources')}><Music2 size={18}/>Источники медиа<ChevronRight/></button>{/if}
  <button on:click={()=>hover=!hover}>Плеер при наведении {#if hover}<Check/>{/if}</button>
- <button on:click={toggleLyrics}>Текст песни {#if lyrics}<Check/>{/if}</button>
- <button on:click={()=>idle=!idle}>Показывать погоду вместо музыки {#if idle}<Check/>{/if}</button>
+ <button on:click={toggleLyrics}>Текст песен Spotify {#if lyrics}<Check/>{/if}</button>
+ <button on:click={toggleWeatherOnly}>Показывать погоду вместо музыки {#if weatherOnly}<Check/>{/if}</button>
  </section>
  {#if native}
  <section class="behavior">
@@ -446,7 +557,7 @@
  </section>
  {/if}
  {#if !native}<section class="options">{#each tracks as t,i}<button on:click={()=>next(i-track)}><Music2 size={18}/>{t[1]}{#if track===i&&!idle}<Check/>{/if}</button>{/each}</section>
- <small>Index · Демо</small>{:else}<small>Spotify · {current? "Подключён":"Ожидание трека"}</small><small>Погода · {city?.name||'Выберите город'} · Open-Meteo</small>{/if}
+ <small>Index · Демо</small>{:else}<small>Медиа Windows · {current?.source?sourceLabel(current.source):"Ожидание источника"}</small><small>Погода · {city?.name||'Выберите город'} · Open-Meteo</small>{/if}
  {#if native}<button class="exit" on:click={()=>invoke("quit")}><Power size={17}/> Завершить Index</button>{/if}
  {/if}
  {/if}
@@ -458,13 +569,19 @@
 {#snippet meter()}
  <div class="bars live">{#each spectrum as h}<i style:height={3+h*19+'px'}></i>{/each}</div>
 {/snippet}
+{#snippet karaoke()}
+ <span class="karaoke" aria-label={activeLyric}>
+ {#if followsReducedMotion||!sung.length}{activeLyric}
+ {:else}{#each sung as part}{#if part.text.trim()}<span class="syllable" aria-hidden="true" style:--fill={syllableFill(part,time)*100+'%'}>{part.text}</span>{:else}{part.text}{/if}{/each}{/if}
+ </span>
+{/snippet}
 {#snippet controls()}
- <button aria-label="Предыдущий" on:click={()=>next(-1)}><SkipBack size={18} fill="currentColor"/></button>
- <button class="play" aria-label={playing&&!idle?'Пауза':'Играть'} on:click={()=>{if(native)return control('toggle');playing=idle||!playing;idle=false}}>{#if playing&&!idle}<Pause size={20} fill="currentColor"/>{:else}<Play size={20} fill="currentColor"/>{/if}</button>
- <button aria-label="Следующий" on:click={()=>next(1)}><SkipForward size={18} fill="currentColor"/></button>
+ <button disabled={native&&!current?.controls?.prev} aria-label="Предыдущий" on:click={()=>next(-1)}><SkipBack size={18} fill="currentColor"/></button>
+ <button class="play" disabled={native&&!current?.controls?.toggle} aria-label={playing?'Пауза':'Играть'} on:click={()=>{if(native)return control('toggle');playing=!playing;weatherOnly=false}}>{#if playing}<Pause size={20} fill="currentColor"/>{:else}<Play size={20} fill="currentColor"/>{/if}</button>
+ <button disabled={native&&!current?.controls?.next} aria-label="Следующий" on:click={()=>next(1)}><SkipForward size={18} fill="currentColor"/></button>
 {/snippet}
 {#snippet seek()}
- <div class="seek"><small>{fmt(time)}</small><input type="range" aria-label="Позиция" max={duration||1} disabled={!duration} step=".1" bind:value={time} on:input={()=>seeking=true} on:change={e=>{seeking=false;if(native){ignoreUntil=performance.now()+800;control("seek",+e.currentTarget.value)}}} on:pointercancel={()=>seeking=false} style:--value={100*time/(duration||1)+"%"}/><small>{fmt(duration)}</small></div>
+ <div class="seek"><small>{fmt(time)}</small><input type="range" aria-label="Позиция" max={duration||1} disabled={!duration||(native&&!current?.controls?.seek)} step=".1" bind:value={time} on:input={()=>seeking=true} on:change={e=>{seeking=false;if(native){ignoreUntil=performance.now()+800;control("seek",+e.currentTarget.value)}}} on:pointercancel={()=>seeking=false} style:--value={100*time/(duration||1)+"%"}/><small>{fmt(duration)}</small></div>
 {/snippet}
 {#snippet weather()}
  <button class="weather" class:rain={sky[0]===CloudRain} class:big={page==='weather'} on:click={()=>show(page==='weather'&&native?'cities':'weather')}>
