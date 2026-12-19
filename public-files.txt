@@ -5,6 +5,7 @@ cover0.svg
 cover1.svg
 cover2.svg
 docs/screenshots/appearance.webp
+docs/screenshots/black-hole.png
 docs/screenshots/compact.webp
 docs/screenshots/connections.webp
 docs/screenshots/hero.webp
@@ -35,6 +36,7 @@ src-tauri/icons/icon.ico
 src-tauri/icons/icon.png
 src-tauri/src/audio.rs
 src-tauri/src/discovery.rs
+src-tauri/src/installer.rs
 src-tauri/src/main.rs
 src-tauri/src/media.rs
 src-tauri/src/metrics.rs

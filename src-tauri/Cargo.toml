@@ -1,10 +1,12 @@
 [package]
 name = "index"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2021"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 [dependencies]
+zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+tempfile = "3"
 tauri = {version="2",features= ["tray-icon"] }
 sha2 = "0.11"
 winreg = "0.56"

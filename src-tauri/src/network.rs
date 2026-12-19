@@ -90,7 +90,7 @@ fn save_config(file: &Path, settings: &Value) -> Reply<()> {
     }
     result
 }
-fn proxy_active() -> bool {
+pub fn proxy_active() -> bool {
     unsafe {
         match OpenMutexW(
             SYNCHRONIZATION_SYNCHRONIZE,
@@ -301,9 +301,25 @@ fn perform(action: &str, settings: Value) -> Reply<Value> {
         *job = None
     }
     let active = managed || proxy_active();
-    let found = Found::discover(action == "rescan");
+    let found = Found::discover(matches!(
+        action,
+        "rescan" | "zap-release" | "tg-release" | "zap-new"
+    ));
+    if matches!(action, "zap-release" | "tg-release") {
+        return crate::installer::run(action == "zap-release", settings, &found, active);
+    }
+    if action == "zap-new" {
+        let (v, p) = crate::installer::pending(&found).ok_or("Повторите поиск")?;
+        if zap_version(&p) != Some(v) {
+            return Err("Проверка новой версии не пройдена".into());
+        }
+        shell(&p.join("service.bat"), "", false, true)?;
+        return Ok(Value::Null);
+    }
     if action == "read" || action == "rescan" {
-        return Ok(json!({"zap":zap_info(&found),"tg":tg_info(&found,active,managed)}));
+        let mut zap = zap_info(&found);
+        zap["pending"] = json!(crate::installer::pending(&found).map(|p| p.0));
+        return Ok(json!({"zap":zap,"tg":tg_info(&found,active,managed)}));
     }
     if action == "zap-site" || action == "tg-site" {
         let target = if action == "zap-site" {

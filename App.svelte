@@ -529,7 +529,7 @@
  <div class="sample-content"><svelte:component this={sky[0]} size={16}/><b>{temp}</b><span>{clock}</span><AudioLines size={17}/></div>
  </div>
  <div class="skins with-weather scroll" aria-label="Темы оформления">{#each themeDisplayOrder as i}{@const t=themes[i]}
- <button style:font-family={t[1]} style:--tone={t[2]} aria-pressed={i===theme} on:click={()=>theme=i}><span>{t[3]}</span>{t[0]}{#if theme===i}<Check size={16}/>{/if}</button>
+ <button class:black-hole={i===11} style:font-family={t[1]} style:--tone={t[2]} aria-pressed={i===theme} on:click={()=>theme=i}><span>{t[3]}</span>{t[0]}{#if theme===i}<Check size={16}/>{/if}</button>
  {/each}</div>
  <section class="behavior theme-controls">
  <button role="switch" aria-checked={themedIsland} on:click={()=>themedIsland=!themedIsland}>Применять тему к островку<span></span></button>

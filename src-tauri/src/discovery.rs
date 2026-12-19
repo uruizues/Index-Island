@@ -63,7 +63,7 @@ const ZAP: &[(&str, &str)] = &[
         "3a4a22f8e8d6f337e22f17d0dd5bec38a99ba268843643f6400851fc41f823b3",
     ),
 ];
-fn digest(file: &Path) -> Option<String> {
+pub fn digest(file: &Path) -> Option<String> {
     let mut f = fs::File::open(file).ok()?;
     let meta = f.metadata().ok()?;
     if !meta.is_file() || meta.len() > 96 * 1024 * 1024 {
@@ -86,14 +86,20 @@ fn digest(file: &Path) -> Option<String> {
             .collect(),
     )
 }
-fn version(file: &Path, entries: &'static [(&str, &str)]) -> Option<&'static str> {
+fn version(file: &Path, entries: &'static [(&str, &str)]) -> Option<String> {
     let hash = digest(file)?;
-    entries.iter().find(|(_, h)| *h == hash).map(|p| p.0)
+    entries
+        .iter()
+        .find(|(_, h)| *h == hash)
+        .map(|p| p.0.to_owned())
 }
-pub fn tg_version(file: &Path) -> Option<&'static str> {
-    version(file, TG)
+pub fn tg_version(file: &Path) -> Option<String> {
+    version(file, TG).or_else(|| crate::installer::trusted_tg(file))
 }
-pub fn zap_version(dir: &Path) -> Option<&'static str> {
+pub fn zap_version(dir: &Path) -> Option<String> {
+    if let Some(result) = crate::installer::managed_zap_version(dir) {
+        return result;
+    }
     let v = version(&dir.join("service.bat"), ZAP)?;
     let v2 = v == "2.0.0";
     let (exe, expected, dll) = if v2 {
@@ -199,8 +205,8 @@ fn running() -> Vec<PathBuf> {
 pub struct Found {
     pub zap: Option<PathBuf>,
     pub tg: Option<PathBuf>,
-    pub zap_version: Option<&'static str>,
-    pub tg_version: Option<&'static str>,
+    pub zap_version: Option<String>,
+    pub tg_version: Option<String>,
     pub service: bool,
     pub strategy: String,
 }
@@ -297,6 +303,12 @@ impl Found {
                     f.add_zap(dir)
                 }
             }
+        }
+        if let Some((zap, tg)) = crate::installer::managed() {
+            if !f.service {
+                f.add_zap(&zap)
+            }
+            f.add_tg(&tg)
         }
         if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER)
             .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run")

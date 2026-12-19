@@ -12,11 +12,24 @@
 <div class="glass" aria-hidden="true">
  {#key theme}
  <div class="scene" class:still={!animate} class:sleeping={!visible} data-scene={theme}>
+  {#if theme===11}
+   <div class="cosmos">
+    {#each motes as m,i}
+     <span style:left={m.x+'%'} style:top={m.y+'%'} style:animation-delay={m.phase+'s'} style:opacity={i%3?.55:.9}></span>
+    {/each}
+    <div class="singularity">
+     <div class="orbit"><div class="plasma"></div></div>
+     <div class="shadow"></div>
+     <div class="orbit near"><div class="plasma"></div></div>
+    </div>
+   </div>
+  {:else}
   <div class="light"></div>
   <div class="detail-light"></div>
   {#each motes as m,i}
    <i style:--x={m.x+'%'} style:--y={m.y+'%'} style:--d={m.duration+'s'} style:--delay={m.phase+'s'} style:--size={m.size+'px'} style:--sign={m.drift}></i>
   {/each}
+  {/if}
  </div>
  {/key}
 </div>
@@ -109,4 +122,20 @@
  }
  .scene.still{animation:none}
  .scene.still,.scene.still *,.scene.sleeping,.scene.sleeping *{animation-play-state:paused!important}
+
+ .scene[data-scene="11"]{mask-image:none}
+ .cosmos{position:absolute;inset:0;background:radial-gradient(ellipse at 42% 5%,#af51232e,transparent 46%),radial-gradient(ellipse at 94% 80%,#5054c733,transparent 58%)}
+ .cosmos span{position:absolute;width:1.5px;height:1.5px;background:#ffeddb;border-radius:50%;box-shadow:0 0 4px #ffbd96,19px 16px #b4bbff99,-31px 43px #ffffff90,52px -25px #e1bcff70;animation:twinkle 4s ease-in-out infinite alternate}
+ .singularity{position:absolute;left:var(--orbit-x,45%);top:43px;width:var(--orbit-size,54px);aspect-ratio:1;transform:translate(-50%,-50%) rotate(-13deg);border-radius:50%;background:#030209;box-shadow:0 0 7px #fff3bd,0 0 18px #ff9a49,0 0 50px #c34a2999,0 0 85px #795de280}
+ .shadow,.orbit,.plasma{position:absolute;border-radius:50%}
+ .shadow{inset:2%;background:#04030a;box-shadow:0 0 2px 1px #fff4d5,0 0 5px 2px #ffa861,inset 0 2px 4px #ff854580}
+ .shadow:before{content:'';position:absolute;inset:-10%;border-radius:50%;border-top:2px solid #fff4b6;border-bottom:1px solid #ca7142;box-shadow:0 -4px 6px #ff792b99}
+ .orbit{inset:-103%;transform:scaleY(.138)}
+ .near{clip-path:inset(48% 0 0)}
+ .plasma{inset:0;background:repeating-radial-gradient(circle closest-side,transparent 0 3%,#ffe4b944 4%,transparent 6%),conic-gradient(#f57939,#fff5c3 14%,#ffb361 23%,#a42b12 34%,#ffde99 44%,#fff5cd 49%,#e2643a 59%,#ffc26d 77%,#fff9d8 88%,#f57939);mask-image:radial-gradient(closest-side,transparent 15%,#000 21% 40%,#0007 64%,#0004 80%,transparent);animation:accrete 9s linear infinite}
+ @keyframes accrete{to{transform:rotate(1turn)}}
+ @keyframes twinkle{to{opacity:.17;transform:translate(3px,2px)}}
+ @container (max-height:240px){
+  .singularity{left:52%;top:49%;width:clamp(35px,90cqh,65px);opacity:.46}
+ }
 </style>

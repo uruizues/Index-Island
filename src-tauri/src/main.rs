@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod audio;
 mod discovery;
+mod installer;
 mod media;
 mod metrics;
 mod network;

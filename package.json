@@ -1,7 +1,7 @@
 {
   "name": "index-island",
-  "version": "0.11.0",
-  "description": "A compact Windows control island for media, weather and everyday system controls.",
+  "version": "0.12.0",
+  "description": "A Windows island for music, weather, system controls and Flowseal tools with animated themes.",
   "scripts": {
     "test": "node test-data.mjs && node test-hover.mjs && node test-parity.mjs",
     "build": "vite build",

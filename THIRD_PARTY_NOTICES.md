@@ -1,6 +1,6 @@
-# Third-party notices · Index Island 0.11.0
+# Third-party notices · Index Island 0.12.0
 
-Index Island is an independent Windows application. The two optional integrations below locate separately installed applications. Index Island does not bundle, download or redistribute the programs, drivers, scripts or lists from either repository. Their authors do not sponsor or endorse Index Island.
+Index Island is an independent Windows application. The two optional integrations below locate installed applications and can download releases directly from Flowseal on user request. Index Island does not bundle or redistribute the programs, drivers, scripts or lists from either repository. Their authors do not sponsor or endorse Index Island.
 
 ## Flowseal/zapret-discord-youtube
 

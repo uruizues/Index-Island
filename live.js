@@ -20,6 +20,7 @@ export const themes=[
  ['Резонанс','Inter Variable','#d6a0ff','◎'],
  ['Призма','Manrope','#ff97a8','◈'],
  ['Радар','Segoe UI','#8ee5cf','⌖'],
+ ['Чёрная дыра','Manrope','#ffc791','◉'],
 ]
 export const compact=n=>n==null?'—':Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(n)
 export const number=n=>n==null?'—':n.toLocaleString('ru')

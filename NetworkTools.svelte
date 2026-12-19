@@ -1,7 +1,7 @@
 <script>
  import {onDestroy} from 'svelte'
  import {invoke,isTauri} from '@tauri-apps/api/core'
- import {ShieldCheck,Send,ChevronRight,RefreshCw,FolderOpen,Power,ArrowUpRight,Save,Settings2} from '@lucide/svelte'
+ import {ShieldCheck,Send,ChevronRight,RefreshCw,FolderOpen,Power,ArrowUpRight,Save,Settings2,Download} from '@lucide/svelte'
  export let page
  export let open
  export let show
@@ -10,6 +10,27 @@
   zap:{path:'Zapret',installed:true,version:'1.10.3',state:'running',strategy:'general',updates:true,game:null,missing:[]},
   tg:{path:'TgWsProxy_windows.exe',version:'1.12.0',installed:true,configured:true,running:false,port:1443,pool_size:4,buf_kb:256,h2:true,check_updates:true,cfproxy:true,verbose:false}}
  let zap={},tg={},form={},dirty=false,busy=false,reading=false,message='',error='',timer,done=false,confirmStop=false
+ let release=null,phase='',releaseError=''
+ $: if(release && (release.page!==page||release.current!==(tool.version||null)||release.path!==(tool.path||null)))release=null
+ async function update(install=false){
+  if(busy||reading)return
+  if(!native){note('Доступно в приложении Windows');return}
+  busy=true;releaseError='';message=''
+  phase=install?'Загрузка и проверка SHA-256…':'Проверяем GitHub…'
+  const target=page
+  try{
+   const result=await invoke('network_tools',{action:target==='zapret'?'zap-release':'tg-release',settings:install?release:null})
+   if(done||target!==page)return
+   if(install){
+    release=null
+    await refresh(true)
+    note(target==='zapret'?'Файлы установлены. Выберите стратегию в service.bat.':'TG WS Proxy установлен. Можно запускать.')
+   }else{
+    release={...result,page:target,current:tool.version||null,path:tool.path||null}
+   }
+  }catch(e){releaseError=String(e);release=null}
+  finally{phase='';busy=false}
+ }
  const states={running:'Работает',stopped:'Остановлена',missing:'Не установлена',pending:'Переключается',unknown:'Нет доступа'}
  const fields=[['port','Порт',1024,65535],['pool_size','Пул соединений',0,64],['buf_kb','Буфер, КБ',4,4096]]
  const switches=[['h2','HTTP/2'],['cfproxy','Cloudflare Proxy'],['check_updates','Проверка обновлений'],['verbose','Подробный журнал']]
@@ -31,7 +52,7 @@
   }catch{error='Не удалось прочитать состояние'}
   finally{reading=false}
  }
- const loop=setInterval(()=>{if(open&&!busy)refresh()},3300)
+ const loop=setInterval(()=>{if(open)refresh()},3300)
  onDestroy(()=>{done=true;clearInterval(loop);clearTimeout(timer)})
  function note(text){message=text;clearTimeout(timer);timer=setTimeout(()=>message='',6000)}
  async function act(action){
@@ -72,7 +93,9 @@
  {!tool.installed?(reading?'Поиск…':tool.path?'Неизвестная версия':'Не найдено'):page==='zapret'?(states[zap.state]||'Проверка…'):tg.running?'Запущен':'Остановлен'}</small></div>
  <button aria-label="Повторить поиск" title="Повторить поиск" disabled={busy||reading} on:click={()=>refresh(true)}><RefreshCw size={17}/></button>
  </div>
- {#if page==='zapret'}
+ {#if page==='zapret'&&zap.installed&&zap.state==='missing'}
+ <div class="commands"><button class="primary" disabled={busy} on:click={()=>act('zap-manager')}><Settings2 size={16}/>Настроить службу в service.bat</button></div>
+ {:else if page==='zapret'}
  <div class="commands">
  <button class="primary" disabled={busy||!zap.installed||!['running','stopped'].includes(zap.state)} on:click={()=>act(zap.state==='running'?'zap-stop':'zap-start')}><Power size={16}/>{zap.state==='running'?'Остановить':'Запустить'}</button>
  <button disabled={busy||!zap.installed||zap.state!=='running'} on:click={()=>act('zap-restart')}><RefreshCw size={15}/>Перезапуск</button>
@@ -90,12 +113,29 @@
  {/if}
  </section>
  <div class="detected">
- <span title={tool.path||""}>{tool.path||"Поместите программу рядом с Index и повторите поиск"}</span>
+ <span title={tool.path||""}>{tool.path||"Официальные релизы на GitHub"}</span>
  <button on:click={()=>act(page==="zapret"?"zap-site":"tg-site")} title="Официальный репозиторий Flowseal">Flowseal <ArrowUpRight size={14}/></button>
  </div>
- {#if !tool.installed&&!reading}
- <p class="feedback">{tool.path?"Контрольная сумма не совпадает с поддерживаемыми версиями. Запуск отключён.":"Распакуйте официальный релиз в отдельную папку на рабочем столе или в загрузках. Index не устанавливает программы автоматически."}</p>
+ <section class="updates" aria-live="polite">
+ {#if phase}
+  <b><RefreshCw size={15}/>{phase}</b><div class="rail"></div>
+ {:else if page==='zapret'&&zap.pending}
+  <b>Zapret {zap.pending} готов к подключению</b>
+  <small>Выберите стратегию в новом service.bat, затем повторите поиск. Старая служба пока остаётся выбранной.</small>
+  <button class="folder" disabled={busy} on:click={()=>act('zap-new')}>Открыть новый service.bat <ArrowUpRight size={15}/></button>
+ {:else if release?.newer}
+  <b>{toolName} {release.version} · {(release.size/1048576).toFixed(1)} МБ</b>
+  <small>{page==='zapret'?'Отдельная папка в LocalAppData. Для подключения службы выберите стратегию через service.bat.':tg.running?'Сначала остановите прокси.':tg.installed?'Заменим EXE по указанному пути. Настройки сохранятся, прежний файл останется в резервной копии.':'Установка в LocalAppData без автоматического запуска.'}</small>
+  <div class="commands"><button class="primary" disabled={busy||reading||(page==='tgproxy'&&(tg.running||dirty))} on:click={()=>update(true)}><Download size={15}/>{tool.installed?'Обновить':'Скачать и установить'}</button>
+  <button class="cancel" on:click={()=>release=null}>Отмена</button></div>
+ {:else}
+  {#if release}<small>Установлена актуальная версия</small>{/if}
+  {#if !tool.installed&&tool.path}<small>Неизвестная версия. Index установит проверенную копию отдельно.</small>{/if}
+  <button class="folder" class:install={!tool.installed} disabled={reading||busy} on:click={()=>update()}><Download size={16}/>{tool.installed?'Проверить обновления':'Установить '+toolName}</button>
  {/if}
+ {#if dirty&&release?.newer&&page==='tgproxy'}<small>Сохраните изменения перед обновлением.</small>{/if}
+ {#if releaseError}<small role="alert">{releaseError}</small>{/if}
+ </section>
  {#if message||error}<p class="feedback" role="status">{message||error}</p>{/if}
  {#if page==='zapret'}
  <section class="settings">
@@ -152,6 +192,15 @@
  .settings input{width:92px;flex:none;height:26px;background:#0003;border-radius:10px;text-align:center;padding:6px;cursor:text}
  .feedback{font-size:12px;margin:0 6px;line-height:1.45}
  .folder{flex:none}
+ .updates{display:grid;gap:7px;flex:none;font-size:13px}
+ .updates b{display:flex;align-items:center;gap:8px}
+ .updates small{line-height:1.45;font-size:12px}
+ .updates .cancel{flex:0}
+ .updates .install{background:var(--accent);color:#161620;font-weight:650}
+ .updates :global(svg){flex:none}
+ .rail{height:3px;border-radius:4px;background:#ffffff20;overflow:hidden}
+ .rail:after{content:'';display:block;width:40%;height:100%;border-radius:4px;background:var(--accent);animation:download 1.4s ease-in-out infinite alternate}
+ @keyframes download{to{transform:translateX(150%)}}
  .detected{display:flex;align-items:center;gap:8px;padding:0 6px;font-size:12px}
  .detected span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;color:#fffb;flex:1}
  .detected button{color:var(--accent);height:24px;gap:2px}
