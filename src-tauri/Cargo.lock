@@ -1737,13 +1737,14 @@ dependencies = [
 
 [[package]]
 name = "index"
-version = "0.9.6"
+version = "0.11.0"
 dependencies = [
  "base64 0.22.1",
  "brightness",
  "cpal",
  "rustfft",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "ureq",

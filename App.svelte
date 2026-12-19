@@ -1,4 +1,5 @@
 <script>
+ import NetworkTools from './NetworkTools.svelte'
  import {estimate,usd} from './pricing.js'
  import {climate} from './climate.js'
  import ThemeScene from './ThemeScene.svelte'
@@ -282,7 +283,7 @@
   vol=Math.min(100,Math.max(0,Number(v)));if(vol)muted=false;change('volume',vol)
  }
  function wheel(e){
-  if(e.target.closest('.scroll,.lyric-scroll,.verse-line,input[type=text]')||page==='cities'||radioIndex>=0)return
+  if(page==='tgproxy'||page==='zapret'||e.target.closest('.scroll,.lyric-scroll,.verse-line,input[type=text]')||page==='cities'||radioIndex>=0)return
   e.preventDefault();adjust(vol-Math.sign(e.deltaY)*3)
  }
   $: p=Math.max(0,$amount)
@@ -410,7 +411,7 @@
  {/if}
  {/if}
  </div>
- <div class="panel" class:music-panel={musicPanel} bind:offsetHeight={panelHeight} style:--music-height={panelLimit+'px'} style:width={panelWidth+'px'} inert={!open||p<.65} style:transform={'translateX(-50%) scale('+ratio+')'} style:opacity={(p-.23)*1.45}>
+ <div class="panel" class:net-home={page==="home"} class:music-panel={musicPanel} bind:offsetHeight={panelHeight} style:--music-height={panelLimit+'px'} style:width={panelWidth+'px'} inert={!open||p<.65} style:transform={'translateX(-50%) scale('+ratio+')'} style:opacity={(p-.23)*1.45}>
  {#key page}
  {#if page==='home'}
  <header><div><strong>{clock}</strong><small>{now.toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})}</small></div>
@@ -431,6 +432,7 @@
  <button on:click={()=>show('usage')}><Terminal size={18}/><div>Codex<small>{cost?.total!=null?'≈ '+usd(cost.total):tokens?'За сессию':'Нет сессии'}</small></div><b>{compact(tokens?.total)}</b></button>
  <button on:click={()=>show('resources')}><Cpu size={18}/><div>CPU {info.cpu??'—'}%<small>RAM {info.ram??'—'}%</small></div><div class="spark">{#each history.slice(-14) as h}<i style:height={Math.max(3,h*.29)+'px'}></i>{/each}</div></button>
  </div>
+ <NetworkTools {page} {open} {show}/>
  <section class="player">
  <div class="row"><button class="media" on:click={()=>show('music')}>{#key track}<img src={song[0]} alt=""/><div><b>{song[1]}</b><small>{song[2]}</small></div>{/key}</button>
  <div class="transport">{@render controls()}</div></div>
@@ -439,7 +441,7 @@
  </section>
  {@render weather()}
  {:else}
- <header><button class="circle" aria-label="Назад" on:click={back}><ChevronLeft/></button><b>{page==='music'?'Плеер':({wifi:'Wi-Fi',bluetooth:'Bluetooth',cities:'Выбор города',outputs:'Устройство вывода',weather:'Погода',themes:'Оформление',usage:'Токены Codex',resources:'Ресурсы компьютера',sources:'Источники медиа'})[page]||'Настройки'}</b>{#if page==='music'&&native}<button class="source-pill" title="Выбрать источник медиа" aria-label="Выбрать источник медиа" on:click={()=>show('sources')}><Music2 size={15}/><span>{current?.source?sourceLabel(current.source):preferredSource?sourceLabel(preferredSource):'Авто'}</span><ChevronRight size={13}/></button>{:else}<span class="spacer"></span>{/if}</header>
+ <header><button class="circle" aria-label="Назад" on:click={back}><ChevronLeft/></button><b>{page==='music'?'Плеер':({zapret:'Zapret',tgproxy:'TG WS Proxy',wifi:'Wi-Fi',bluetooth:'Bluetooth',cities:'Выбор города',outputs:'Устройство вывода',weather:'Погода',themes:'Оформление',usage:'Токены Codex',resources:'Ресурсы компьютера',sources:'Источники медиа'})[page]||'Настройки'}</b>{#if page==='music'&&native}<button class="source-pill" title="Выбрать источник медиа" aria-label="Выбрать источник медиа" on:click={()=>show('sources')}><Music2 size={15}/><span>{current?.source?sourceLabel(current.source):preferredSource?sourceLabel(preferredSource):'Авто'}</span><ChevronRight size={13}/></button>{:else}<span class="spacer"></span>{/if}</header>
  {#if page==='music'}
  <div class="detail">
  <div class="detail-track">
@@ -533,6 +535,8 @@
  <button role="switch" aria-checked={themedIsland} on:click={()=>themedIsland=!themedIsland}>Применять тему к островку<span></span></button>
  <button role="switch" aria-checked={animateTheme} on:click={()=>themeMotion=animateTheme?'off':'on'}>Анимации темы<span></span></button>
  </section>
+ {:else if page==='zapret'||page==='tgproxy'}
+ <NetworkTools {page} {open} {show}/>
  {:else if page==='usage'}
  <section class="behavior theme-controls"><button role="switch" aria-checked={usageEnabled} on:click={()=>{usageEnabled=!usageEnabled;monitor()}}>Читать локальную статистику Codex<span></span></button></section>
  <section class="report token-report"><Terminal/><small>Последняя локальная сессия Codex</small><strong>{number(tokens?.total)}</strong> токенов

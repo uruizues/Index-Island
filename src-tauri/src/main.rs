@@ -1,7 +1,9 @@
 #![windows_subsystem = "windows"]
 mod audio;
+mod discovery;
 mod media;
 mod metrics;
+mod network;
 mod system;
 mod wireless;
 use tauri::{
@@ -87,6 +89,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             visibility::behavior,
             wireless::wireless,
+            network::network_tools,
             system::system,
             system::request_radio,
             media::media,
@@ -103,10 +106,7 @@ fn main() {
             let win = app.get_webview_window("main").unwrap();
             if let Some(m) = win.primary_monitor()? {
                 let s = m.scale_factor();
-                win.set_position(tauri::PhysicalPosition::new(
-                    m.position().x,
-                    m.position().y,
-                ))?;
+                win.set_position(tauri::PhysicalPosition::new(m.position().x, m.position().y))?;
                 win.set_size(tauri::LogicalSize::new(
                     m.size().width as f64 / s,
                     (m.size().height as f64 / s - 45.).min(820.),

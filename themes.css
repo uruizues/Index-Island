@@ -187,3 +187,9 @@ button:disabled,input:disabled{opacity:.5;cursor:default}
 
 .panel .skins.with-weather{max-height:295px;flex-shrink:0;align-content:start;padding:1px 5px 5px 1px;overscroll-behavior:contain;touch-action:pan-y}
 .panel .skins.with-weather button{min-height:74px;height:74px}
+.main-island .net-home{gap:7px;padding-top:12px}
+.net-home>header{height:50px}
+.net-home .switches button{height:52px}
+.net-home .widgets button{height:46px}
+.net-home .level{height:34px}
+.net-home>.weather:not(.big){min-height:112px;padding:8px 18px;gap:4px}

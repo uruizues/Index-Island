@@ -16,10 +16,12 @@ docs/screenshots/settings.webp
 docs/screenshots/weather.webp
 hover.js
 index.html
+island-layout.js
 karaoke.js
 live.js
 main.js
 media-idle.js
+NetworkTools.svelte
 package-lock.json
 package.json
 pricing.js
@@ -32,9 +34,11 @@ src-tauri/Cargo.toml
 src-tauri/icons/icon.ico
 src-tauri/icons/icon.png
 src-tauri/src/audio.rs
+src-tauri/src/discovery.rs
 src-tauri/src/main.rs
 src-tauri/src/media.rs
 src-tauri/src/metrics.rs
+src-tauri/src/network.rs
 src-tauri/src/system.rs
 src-tauri/src/visibility.rs
 src-tauri/src/wireless.rs
@@ -45,5 +49,5 @@ test-hover.mjs
 test-parity.mjs
 themes.css
 ThemeScene.svelte
+THIRD_PARTY_NOTICES.md
 vite.config.js
-island-layout.js
